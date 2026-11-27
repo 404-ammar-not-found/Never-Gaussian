@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite it as below."
+title: "The long-run distribution of mini-batch stochastic gradient descent"
+authors:
+  - family-names: Nagri
+    given-names: Ammar
+    affiliation: "Department of Mathematics, The University of Manchester"
+date-released: 2026-11-27
+license: MIT
+repository-code: "https://github.com/404-ammar-not-found/Never-Gaussian"
+keywords:
+  - stochastic gradient descent
+  - Bernoulli convolutions
+  - fractals
+  - heavy tails
+  - Lean 4

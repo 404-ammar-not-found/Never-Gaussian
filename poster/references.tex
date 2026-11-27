@@ -1,0 +1,31 @@
+% References for poster.tex, numbered as cited on the poster.
+% Build: latexmk -pdf references.tex
+\documentclass[11pt]{article}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{newtxtext, newtxmath}
+\usepackage{xcolor}
+\definecolor{oxford}{HTML}{002147}
+\usepackage[colorlinks, urlcolor=oxford, linkcolor=oxford]{hyperref}
+\pagestyle{empty}
+
+\begin{document}
+{\LARGE\bfseries\color{oxford} Wait, so SGD was never Gaussian?\par}
+\vspace{.3em}
+{\large References for the poster \quad\textcolor{gray}{Ammar Nagri, The University of Manchester}\par}
+\vspace{1em}
+
+\begin{thebibliography}{10}
+\bibitem{MHB17} S. Mandt, M. D. Hoffman, D. M. Blei, \emph{Stochastic gradient descent as approximate Bayesian inference}, Journal of Machine Learning Research 18(134), 1--35 (2017). \href{https://arxiv.org/abs/1704.04289}{arXiv:1704.04289}
+\bibitem{DF99} P. Diaconis, D. Freedman, \emph{Iterated random functions}, SIAM Review 41(1), 45--76 (1999). \href{https://doi.org/10.1137/S0036144598338446}{doi:10.1137/S0036144598338446}
+\bibitem{Hut81} J. E. Hutchinson, \emph{Fractals and self-similarity}, Indiana University Mathematics Journal 30(5), 713--747 (1981). \href{https://doi.org/10.1512/iumj.1981.30.30055}{doi:10.1512/iumj.1981.30.30055}
+\bibitem{CDE21} A. Camuto, G. Deligiannidis, M. A. Erdogdu, M. G\"urb\"uzbalaban, U. \c{S}im\c{s}ekli, L. Zhu, \emph{Fractal structure and generalization properties of stochastic optimization algorithms}, Advances in Neural Information Processing Systems 34, 18774--18788 (2021).
+\bibitem{Erd39} P. Erd\H{o}s, \emph{On a family of symmetric Bernoulli convolutions}, American Journal of Mathematics 61(4), 974--976 (1939). \href{https://doi.org/10.2307/2371641}{doi:10.2307/2371641}
+\bibitem{SZ24} D. Shirokoff, P. Zaleski, \emph{Convergence of Markov chains for constant step-size stochastic gradient descent with separable functions} (2024). \href{https://arxiv.org/abs/2409.12243}{arXiv:2409.12243}
+\bibitem{PSS00} Y. Peres, W. Schlag, B. Solomyak, \emph{Sixty years of Bernoulli convolutions}, in Fractal Geometry and Stochastics II, Progress in Probability 46, 39--65, Birkh\"auser (2000).
+\bibitem{GSZ21} M. G\"urb\"uzbalaban, U. \c{S}im\c{s}ekli, L. Zhu, \emph{The heavy-tail phenomenon in SGD}, Proceedings of the 38th International Conference on Machine Learning, PMLR 139, 3964--3975 (2021). \href{https://arxiv.org/abs/2006.04740}{arXiv:2006.04740}
+\bibitem{Kes73} H. Kesten, \emph{Random difference equations and renewal theory for products of random matrices}, Acta Mathematica 131, 207--248 (1973). \href{https://doi.org/10.1007/BF02392040}{doi:10.1007/BF02392040}
+\bibitem{Gol91} C. M. Goldie, \emph{Implicit renewal theory and tails of solutions of random equations}, Annals of Applied Probability 1(1), 126--166 (1991). \href{https://doi.org/10.1214/aoap/1177005985}{doi:10.1214/aoap/1177005985}
+\end{thebibliography}
+\end{document}

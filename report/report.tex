@@ -1,0 +1,967 @@
+% Thesis-style write-up. The poster (poster/poster.tex) is cut down from this.
+% Build: latexmk -pdf report.tex
+\documentclass[11pt,a4paper]{report}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath, amsthm, amssymb}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{parskip}  % blank line between paragraphs, no indent
+\usepackage{booktabs}
+\usepackage{cite}     % sorted, compressed citation numbers
+\usepackage{titlesec}
+\renewcommand{\topfraction}{.9}       % let big figures sit at the top of a text page
+\renewcommand{\textfraction}{.1}
+\renewcommand{\floatpagefraction}{.8}
+\titleformat{\chapter}[hang]{\Large\bfseries}{\thechapter}{1em}{}
+\titlespacing*{\chapter}{0pt}{0pt}{1em}
+\definecolor{manpurple}{HTML}{6B2C90}
+\usepackage[colorlinks, allcolors=manpurple]{hyperref}
+\graphicspath{{../visualisations/figures/}}
+
+\newtheorem{theorem}{Theorem}[chapter]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\R}{\mathbb{R}}
+\DeclareMathOperator{\Var}{Var}
+\DeclareMathOperator{\Skew}{Skew}
+
+\begin{document}
+
+% ---------------------------------------------------------------- title page
+\begin{titlepage}
+  \centering
+  \includegraphics[width=.4\linewidth]{manchester_logo.png}\par
+  \vspace{4cm}
+  {\Huge\bfseries Wait, so SGD was never Gaussian?\par Never has been.\par}
+  \vspace{1.5cm}
+  {\Large The long-run distribution of mini-batch stochastic gradient descent\par}
+  \vspace{3cm}
+  {\Large Ammar Nagri\par}
+  \vspace{.5cm}
+  Department of Mathematics\\
+  The University of Manchester\par
+  % \vspace{.5cm} Degree / course name here
+  \vfill
+  {\large December 2026\par}
+\end{titlepage}
+
+% ---------------------------------------------------------------- abstract
+\begin{abstract}
+Stochastic gradient descent (SGD) picks random batches of data, so training the same model twice gives slightly different weights.
+With a constant step size they never settle, and the standard picture says they scatter around the best weights in a Gaussian curve.
+On least-squares problems, we show it never is.
+The long-run error is a sum of random kicks, and mini-batching only averages copies of it.
+Its variance is wider than predicted, so Gaussian error bars are too narrow, and one outlier makes it lopsided.
+Large steps give fractals such as the Cantor set, with the best weights stuck in a gap.
+At the golden-ratio step size a 1939 theorem of Erd\H{o}s makes it so spiky that no smooth curve can describe it, however far you zoom in, and on more varied data it can have infinite variance.
+This poster explores the strange behaviour of model training with SGD.
+\end{abstract}
+
+\tableofcontents
+
+% ================================================================ chapter 1
+\chapter{Introduction}
+\label{ch:intro}
+
+\section{Training by gradient descent}
+
+In machine learning, the aim is to model the relationship between an input $x$ and an output $y$ by defining a parameterised function $f_w(x)$, where $w$ is a vector of parameters.
+A model is trained by adjusting $w$ to minimise the difference between the model's predictions $f_w(x)$ and the true outputs $y$ on a training data set $\{(x_i, y_i)\}_{i=1}^N$.
+This difference is quantified by a loss function $L(w)$, which measures the average error across the training data.
+Writing $L_i(w)$ for the loss on data point $i$,
+\begin{equation*}
+  L(w) = \frac{1}{N} \sum_{i=1}^N L_i(w).
+\end{equation*}
+
+We can minimise this error using gradient descent (GD),
+\begin{equation*}
+  w \leftarrow w - \eta\, \nabla L(w).
+\end{equation*}
+This involves computing the gradient of the loss function with respect to the parameters $w$ and updating $w$ in the direction that reduces the loss, scaled by a learning rate (step size) $\eta > 0$.
+
+\section{Mini-batch stochastic gradient descent}
+
+GD is expensive, since every step uses the whole data set.
+Mini-batch stochastic gradient descent (SGD) instead approximates the gradient using a small batch of randomly selected data points at each step, which makes each step cheaper and, on large data sets, reaches a given accuracy with far less computation~\cite{BB08}.
+At each step SGD picks a batch $S$ of size $B$, choosing each point uniformly at random from the $N$ data points, independently of the others (that is, with replacement), and updates
+\begin{equation}
+  w \leftarrow w - \eta\, \frac{1}{B} \sum_{i \in S} \nabla L_i(w).
+  \label{eq:sgd}
+\end{equation}
+The batch size $B$ is usually far smaller than $N$ (typically $32$ to $512$).
+Taking $B = 1$ gives single-point SGD, and as $B$ grows the batch gradient approaches the full gradient, so SGD approaches GD.
+
+Figure~\ref{fig:gd-vs-sgd} compares the two on a least-squares linear regression problem, where $L_i(w) = \tfrac12 (x_i \cdot w - y_i)^2$.
+SGD reaches a good-enough answer with far less computation but never converges exactly to the optimal solution, while GD eventually does, at a higher cost~\cite{BCN18,BB08}.
+Because the data are noisy, even the best parameters have a positive loss, $L(w^\ast) \approx 0.125$; the plot therefore shows the \emph{excess loss} $L(w) - L(w^\ast)$, which is $0$ exactly at the optimum.
+
+\begin{figure}[tbp]
+  \centering
+  \includegraphics[width=.75\linewidth]{gd_vs_sgd.pdf}
+  \caption{GD and mini-batch SGD ($B = 16$) on a least-squares linear regression with $N = 10^6$ data points and $20$ features. SGD reduces the excess loss to the $10^{-2}$ line $30$ to $40$ times sooner in wall-clock time (single-threaded Python; the exact speed-up depends on the implementation and on how each method is tuned), but then fluctuates around the optimum, while GD continues to converge.}
+  \label{fig:gd-vs-sgd}
+\end{figure}
+
+\section{Why SGD is noisy}
+
+On average over the random batch, the batch gradient equals the full gradient, so SGD points downhill on average.
+But each batch gives a different gradient, and the difference between the two is the \emph{noise} of SGD.
+
+The noise does not disappear at the optimum.
+There the full gradient is zero, because the data points' individual gradients cancel, but each individual gradient is not zero, because the data are noisy: no single choice of parameters fits every point exactly.
+A batch only sees a few points, so their gradients do not cancel and SGD is pushed away again.
+With a constant step size, these pushes never shrink, so SGD never settles: it keeps moving around $w^\ast$ forever.
+
+\section{The question, and the usual answer}
+
+If SGD never settles, the trained model is not $w^\ast$ but a random point near it.
+This report asks:
+
+\begin{center}
+  \emph{After many steps, what shape does SGD's scatter around the best weights take?}
+\end{center}
+
+A common answer is that the distribution is approximately Gaussian.
+SGD is approximated by a continuous-time process with a steady pull back towards the optimum and Gaussian noise (an Ornstein--Uhlenbeck process), whose long-run distribution is Gaussian~\cite{MHB17}.
+This picture underlies, for example, the interpretation of SGD as approximate Bayesian sampling~\cite{MHB17}, and it seems even more plausible for mini-batches, since each batch gradient is an average of $B$ terms and is therefore closer to Gaussian by the central limit theorem.
+
+Mandt et al.\ present this as an approximation for small step sizes with roughly constant noise~\cite{MHB17}.
+We show that, on problems simple enough to solve exactly, it breaks down in five ways (in its variance, symmetry, support, smoothness and tails) once $\eta$ is not small or the disagreeing data are rare.
+
+\section{Summary of results}
+
+We study SGD for fitting a line $y = wx$ to noisy data (Chapter~\ref{ch:model}).
+Writing $X$ for the long-run error $w - w^\ast$, with step size $\eta$ and batch size $B$:
+\begin{enumerate}
+  \item $X$ is an explicit random series, and its distribution is the average of $B$ independent copies of the single-point distribution (Proposition~\ref{prop:average}).
+  \item Its variance exceeds the Gaussian prediction by the factor $2/(2-\eta)$, for every batch size (in the model problem); and when a few points disagree with the rest, it is \emph{skewed}, with an exact formula for the skewness (Propositions~\ref{prop:variance} and~\ref{prop:skew}).
+  \item At large step sizes it lives on a fractal: a Cantor set, a ``comb'' for $B = 16$, or, in two dimensions, a Sierpi\'nski triangle; for the Cantor set and the two triangles the optimum lies in a gap that the long-run distribution never enters (Propositions~\ref{prop:gaps} and~\ref{prop:sierpinski}).
+  \item On balanced data at the golden-ratio step size it is singular, by a theorem of Erd\H{o}s, for every batch size (Theorem~\ref{thm:erdos} and Corollary~\ref{cor:golden}).
+  \item On general data it can have power-distribution tails with infinite variance, by Kesten's theorem (Theorem~\ref{thm:kesten}); bigger batches lighten the tails but do not remove them (Chapter~\ref{ch:tails}).
+\end{enumerate}
+Several of these results are classical, and we say so where they appear.
+\begin{itemize}
+  \item \textbf{Classical:} the existence of the long-run distribution (Theorem~\ref{thm:exists}) is standard~\cite{DF99}; the variance and skewness are routine calculations; the uniform distribution, the Cantor set, Erd\H{o}s's theorem and Kesten's theorem are known; and single-point SGD has already been linked to fractals~\cite{CDE21}, to Bernoulli convolutions and Erd\H{o}s's theorem~\cite{SZ24}, and, on least squares, to Kesten's theorem and heavy tails~\cite{GSZ21,HM21}.
+  \item \textbf{This report:} to our knowledge, the mini-batch analysis is new: the reduction of mini-batches to averages of single-point distributions and its consequences (the gap threshold $B/(B+1)$ in Proposition~\ref{prop:gaps}, the golden-ratio Corollary~\ref{cor:golden} for every $B$, and the singularity of the skewed outlier distribution in Remark~\ref{rem:outlier-singular}), the simulations, and formal proofs of the elementary results, for every batch size, in the Lean proof assistant (Appendix~\ref{app:lean}).
+\end{itemize}
+
+\section{Outline}
+
+Chapter~\ref{ch:background} collects the tools we need from probability and fractal geometry.
+Chapter~\ref{ch:model} sets up the model problem and proves that the long-run distribution exists.
+Chapters~\ref{ch:moments}--\ref{ch:tails} establish, one or two at a time, the ways in which the distribution is not Gaussian.
+Chapter~\ref{ch:discussion} explains why this matters in practice and what the limitations are, and Chapter~\ref{ch:conclusion} concludes.
+Appendix~\ref{app:numerics} describes the simulations, Appendix~\ref{app:lean} the formal proofs, and Appendix~\ref{app:notation} lists the notation.
+
+% ================================================================ chapter 2
+\chapter{Background}
+\label{ch:background}
+
+\section{Distributions and convergence}
+
+The \emph{distribution} of a real random variable $X$ is the probability measure $\nu(A) = \mathbb{P}(X \in A)$.
+A sequence $X_n$ \emph{converges in distribution} to $\nu$ if $\E f(X_n) \to \int f \, d\nu$ for every bounded continuous $f$; informally, histograms of $X_n$ approach the shape of $\nu$.
+
+Every distribution on $\R$ splits uniquely into three parts (the Lebesgue decomposition): a \emph{discrete} part, made of point masses; an \emph{absolutely continuous} part, which has a density $f$ with $\nu(A) = \int_A f(x)\, dx$; and a \emph{singular continuous} part, which has no point masses but is concentrated on a set of zero length.
+We call a distribution \emph{singular} if it has no absolutely continuous part.
+A Gaussian is absolutely continuous; the Cantor distribution of Chapter~\ref{ch:fractals} is singular.
+
+\begin{theorem}[Law of pure types, Jessen--Wintner~\cite{JW35}]
+  \label{thm:pure}
+  If $X = \sum_k Y_k$ converges almost surely, where the $Y_k$ are independent and each takes countably many values, then the distribution of $X$ is purely discrete, purely singular continuous, or purely absolutely continuous.
+\end{theorem}
+
+\section{Characteristic functions}
+
+The \emph{characteristic function} (Fourier transform) of a distribution $\nu$ is $\hat\nu(t) = \E\, e^{itX}$.
+It determines the distribution, and turns sums of independent variables into products: $\widehat{\nu_{X+Y}}(t) = \hat\nu_X(t)\, \hat\nu_Y(t)$.
+
+\begin{lemma}[Riemann--Lebesgue]
+  \label{lem:rl}
+  If $\nu$ is absolutely continuous, then $\hat\nu(t) \to 0$ as $|t| \to \infty$.
+\end{lemma}
+
+So a characteristic function that does \emph{not} tend to zero proves that the distribution is not absolutely continuous.
+
+\section{Cumulants and skewness}
+
+The \emph{cumulants} $\kappa_1, \kappa_2, \kappa_3, \dots$ of $X$ are the coefficients in $\log \E\, e^{sX} = \sum_m \kappa_m s^m / m!$.
+The first two are the mean and the variance, and $\kappa_3 = \E (X - \E X)^3$.
+Cumulants of independent variables add, and $\kappa_m(aX) = a^m \kappa_m(X)$.
+The \emph{skewness} $\Skew X = \kappa_3 / \kappa_2^{3/2}$ measures lopsidedness; every Gaussian has skewness $0$.
+
+\section{Iterated function systems and dimension}
+
+A map $f : \R^d \to \R^d$ is a \emph{similarity} with ratio $r < 1$ if $|f(x) - f(y)| = r |x - y|$.
+Given similarities $f_1, \dots, f_m$, there is a unique non-empty compact set $K$ with $K = f_1(K) \cup \dots \cup f_m(K)$, called the \emph{attractor}~\cite{Hut81}.
+Choosing $f_i$ with probability $q_i$ at each step and iterating gives a random sequence, the ``chaos game''~\cite{Bar88}, whose long-run distribution is supported on $K$.
+
+If the pieces $f_i(K)$ do not overlap (more precisely, under the \emph{open set condition}), the Hausdorff dimension of $K$ equals the \emph{similarity dimension} $s$, the solution of $\sum_i r_i^s = 1$~\cite{Hut81}.
+When all ratios equal $r$, this is $s = \log m / \log(1/r)$.
+For example, the middle-thirds Cantor set has two pieces of ratio $1/3$ and dimension $\log 2/\log 3 \approx 0.63$.
+
+\section{Pisot numbers}
+
+\begin{definition}
+  \label{def:pisot}
+  A \emph{Pisot number} is a real algebraic integer $\theta > 1$ whose other roots (conjugates) all have modulus less than $1$.
+\end{definition}
+
+The golden ratio $\varphi = (1 + \sqrt5)/2$ is Pisot: it is a root of $x^2 - x - 1$, whose other root is $\psi = -1/\varphi \approx -0.618$.
+The property we need is that powers of a Pisot number approach whole numbers: $\varphi^n + \psi^n = L_n$ is an integer (the $n$-th Lucas number), so $\varphi^n$ is within $|\psi|^n$ of an integer.
+For example, $\varphi^{10} \approx 122.992$ and $\varphi^{20} \approx 15126.99993$.
+
+% ================================================================ chapter 3
+\chapter{The model problem}
+\label{ch:model}
+
+\section{Noisy data}
+\label{sec:two-points}
+
+Consider fitting a line through the origin, $y = wx$, to $N$ measurements taken at $x_i = \pm 1$.
+A fraction $p$ of them lie on the line of slope $3$ (for example $(1, 3)$ or $(-1, -3)$), and the rest lie on the line of slope $1$ (for example $(1, 1)$ or $(-1, -1)$), so the data are noisy: no single line through the origin fits every point, and each batch has its own best-fit slope.
+With $L_i(w) = \tfrac12 (x_i w - y_i)^2$, the least-squares solution is
+\begin{equation*}
+  w^\ast = \frac{\sum_i x_i y_i}{\sum_i x_i^2} = 3p + 1 \cdot (1 - p) = 1 + 2p.
+\end{equation*}
+We use two data sets.
+\begin{itemize}
+  \item \textbf{Balanced:} half the points prefer each slope, $p = \tfrac12$, so $w^\ast = 2$.
+  \item \textbf{One outlier:} $N = 32$ points, of which a single one prefers slope $3$, so $p = \tfrac1{32}$ and $w^\ast = 1.0625$.
+\end{itemize}
+Our running example is the outlier data set with batches of $B = 16$ points drawn with replacement.
+The balanced data set is where the number theory of Chapters~\ref{ch:fractals} and~\ref{ch:golden} is cleanest.
+
+\section{SGD as a random recursion}
+
+One SGD step~\eqref{eq:sgd} on a batch $S$ is
+\begin{equation*}
+  w \leftarrow w - \eta\, \frac{1}{B} \sum_{i \in S} x_i (x_i w - y_i).
+\end{equation*}
+Since $x_i^2 = 1$ for every point, this simplifies to
+\begin{equation*}
+  w \leftarrow w - \eta\,(w - \bar s), \qquad \bar s = \frac{1}{B} \sum_{i \in S} s_i, \qquad s_i = y_i / x_i \in \{3, 1\},
+\end{equation*}
+so each step moves the slope a fraction $\eta$ of the way towards the average slope preferred by the points in the batch.
+
+Measure the error from the optimum, $X = w - w^\ast$.
+Each point's \emph{vote} is $b = s_i - w^\ast$, which is $2(1-p)$ for a point preferring slope $3$ and $-2p$ for the others, and the update becomes
+\begin{equation}
+  X_{n+1} = (1 - \eta)\, X_n + \eta\, c_{n+1}, \qquad
+  c_{n+1} = \frac{1}{B} \sum_{j=1}^{B} b_{n+1,j} = 2\left(\frac{K_{n+1}}{B} - p\right),
+  \label{eq:recursion}
+\end{equation}
+where the votes $b_{n,j}$ are independent and identically distributed, and $K_n$, the number of slope-$3$ points in the $n$-th batch, has a binomial distribution with parameters $B$ and $p$.
+Each step shrinks the error by a factor $1 - \eta$ and then kicks it by $\eta$ times the batch's average vote.
+
+Every vote has mean $\E b = 2(1-p)p - 2p(1-p) = 0$ and variance $\sigma^2 = 4p(1-p)$, so $\E c = 0$ and $\Var c = \sigma^2 / B$.
+For balanced data the votes are $b = \pm 1$, so $\sigma^2 = 1$.
+With one outlier and $B = 16$, most batches, a fraction $(31/32)^{16} \approx 60\%$, miss the outlier entirely and nudge $X$ down slightly, while the rest give it a large upward jolt.
+
+Throughout we take $0 < \eta < 1$, so that $0 < 1 - \eta < 1$ and every step is a contraction.
+
+\section{The long-run distribution exists}
+
+Unrolling~\eqref{eq:recursion} from $X_0 = x_0$ gives
+\begin{equation*}
+  X_n = (1-\eta)^n x_0 + \eta \sum_{k=0}^{n-1} (1-\eta)^k\, c_{n-k}.
+\end{equation*}
+The votes are independent and identically distributed, so reversing their order does not change the distribution of $X_n$.
+This suggests looking at the series with the most recent vote first.
+
+\begin{theorem}
+  \label{thm:exists}
+  Let $c_1, c_2, \dots$ be the independent batch votes, and define
+  \begin{equation}
+    X = \eta \sum_{k=0}^{\infty} (1-\eta)^k\, c_{k+1}
+      = \eta\, c_1 + \eta(1-\eta)\, c_2 + \eta(1-\eta)^2\, c_3 + \cdots
+    \label{eq:series}
+  \end{equation}
+  The series converges for every outcome, and from any starting point $x_0$, $X_n$ converges in distribution to the distribution of $X$.
+  This distribution, written $\nu_{\eta,B}$, is the unique stationary distribution of~\eqref{eq:recursion}.
+\end{theorem}
+
+\begin{proof}
+  This is the backward-iteration argument of Diaconis and Freedman~\cite{DF99}.
+  Since $|c_k| \le 2$ the series converges absolutely, and $X_n$ has the same distribution as $(1-\eta)^n x_0 + \eta \sum_{k=0}^{n-1} (1-\eta)^k c_{k+1}$, which tends to $X$ for every outcome.
+  Stationarity and uniqueness follow from the same argument~\cite{DF99}.
+\end{proof}
+
+\begin{remark}
+  \label{rem:settle}
+  Theorem~\ref{thm:exists} does \emph{not} say that SGD settles down: the position $X_n$ keeps jumping around forever.
+  What converges is its \emph{distribution}, that is, the histogram of where SGD is.
+  After many steps SGD has forgotten where it started, so the probability of finding it in any given interval stops changing, even though SGD itself keeps moving.
+  ``Stationary'' means that once $X_n$ has distribution $\nu_{\eta,B}$, one more step leaves the distribution unchanged.
+\end{remark}
+
+This ``backward iteration'' argument is a special case of the theory of iterated random functions~\cite{DF99}.
+Because the chain forgets its starting point, a histogram of one long run of SGD and a histogram of many independent runs both approach $\nu_{\eta,B}$.
+For single-point SGD we write simply $\nu_\eta = \nu_{\eta,1}$.
+
+Since $\eta \sum_k (1-\eta)^k = 1$ and every vote lies in $[-2p, 2(1-p)]$, the long-run error $X$ lies in this interval too, and SGD started inside it never leaves; for balanced data it is $[-1, 1]$.
+
+\section{Comparison with decimals}
+
+The series~\eqref{eq:series} adds up one random kick per step, and each kick is worth $(1-\eta)$ times the one before.
+This is like a decimal $0.d_1 d_2 d_3 \ldots = d_1/10 + d_2/100 + \cdots$, where each digit is worth a tenth of the one before; here the factor is $1 - \eta$ instead of $1/10$, and the ``digits'' are the votes $c_k$.
+Each vote takes one of the $B + 1$ values $2(k/B - p)$, $k = 0, \dots, B$, spaced $2/B$ apart.
+The shape of $\nu_{\eta,B}$ depends on how the possible sums spread over the interval: whether they cover it evenly, leave gaps, or pile up on the same points.
+For balanced data and $B = 1$ the votes are just $\pm 1$, and distributions of this form are called \emph{Bernoulli convolutions}; they have been studied since the 1930s~\cite{PSS00}.
+
+\section{Mini-batches are averages}
+\label{sec:averages}
+
+\begin{proposition}
+  \label{prop:average}
+  The distribution $\nu_{\eta,B}$ is the distribution of the average of $B$ independent random variables, each with the single-point distribution $\nu_\eta$ on the same data.
+\end{proposition}
+
+\begin{proof}
+  Substitute $c_{k} = \frac1B \sum_{j=1}^B b_{k,j}$ into~\eqref{eq:series} and swap the two sums, which is allowed because everything converges absolutely:
+  \begin{equation}
+    X = \frac{1}{B} \sum_{j=1}^{B} X^{(j)}, \qquad X^{(j)} = \eta \sum_{k=0}^{\infty} (1-\eta)^k\, b_{k+1,j}.
+    \label{eq:average}
+  \end{equation}
+  Each $X^{(j)}$ is the series~\eqref{eq:series} for $B = 1$, so it has distribution $\nu_\eta$, and the $X^{(j)}$ are independent because they are built from disjoint sets of votes.
+\end{proof}
+
+So everything we learn about single-point SGD carries over to mini-batches: we only need to ask what averaging does to it.
+
+\begin{remark}
+  \label{rem:general-data}
+  Proposition~\ref{prop:average} uses that every point has $x_i^2 = 1$, so that every step shrinks the error by the same factor $1 - \eta$.
+  On general data (Chapter~\ref{ch:tails}) the shrink factor depends on the batch, and mini-batch SGD is no longer an average of independent single-point runs.
+\end{remark}
+
+% ================================================================ chapter 4
+\chapter{How wrong is the Gaussian?}
+\label{ch:moments}
+
+\section{The Gaussian prediction}
+
+Write the recursion~\eqref{eq:recursion} as $X_{n+1} - X_n = -\eta X_n + \eta c_{n+1}$.
+Measuring time in units of $\eta$, so that $t = \eta n$, and replacing the kicks by Gaussian noise of the same variance, gives the Ornstein--Uhlenbeck equation
+\begin{equation*}
+  dX_t = -X_t\, dt + \sqrt{\eta\, \sigma^2 / B}\; dW_t,
+\end{equation*}
+where $W$ is a Brownian motion.
+Its long-run distribution is Gaussian, and this \emph{constant-noise approximation} predicts
+\begin{equation}
+  X \approx \mathcal{N}\!\left(0, \frac{\sigma^2 \eta}{2B}\right).
+  \label{eq:gaussian}
+\end{equation}
+G\"urb\"uzbalaban et al.~\cite{GSZ21} already showed, via the random affine recursion and Kesten's theorem used in Chapter~\ref{ch:tails}, that SGD on least squares can be heavy-tailed; here we compare against~\eqref{eq:gaussian} because it is the simplest and most widely used.
+
+\section{The exact variance}
+
+\begin{proposition}
+  \label{prop:variance}
+  The long-run variance is
+  \begin{equation*}
+    \Var X = \frac{\sigma^2 \eta}{(2-\eta) B}.
+  \end{equation*}
+\end{proposition}
+
+\begin{proof}
+  The terms of~\eqref{eq:series} are independent with variances $\eta^2 (1-\eta)^{2k} \sigma^2 / B$, so
+  \begin{equation*}
+    \Var X = \frac{\sigma^2 \eta^2}{B} \sum_{k \ge 0} (1-\eta)^{2k} = \frac{\sigma^2 \eta^2}{B} \cdot \frac{1}{1 - (1-\eta)^2} = \frac{\sigma^2 \eta}{(2-\eta) B}. \qedhere
+  \end{equation*}
+\end{proof}
+
+This agrees with the Gaussian prediction when $\eta$ is small, but the two drift apart as $\eta$ grows (Table~\ref{tab:variance}); the $O(\eta)$ correction is the kind captured by stochastic modified equations~\cite{LTE17}.
+In the model problem their ratio is $2/(2-\eta)$ for \emph{every} batch size, so bigger batches shrink the error but do not fix the prediction.
+
+\begin{table}[tbp]
+  \centering
+  \begin{tabular}{ccc}
+    \toprule
+    $\eta$ & exact variance, $\eta/(2-\eta)$ & Gaussian prediction, $\eta/2$ \\
+    \midrule
+    0.05  & 0.026 & 0.025 \\
+    0.382 (golden) & 0.236 & 0.191 \\
+    0.5   & 0.333 & 0.250 \\
+    0.667 & 0.500 & 0.333 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Long-run variance of the SGD error against the Gaussian prediction, both multiplied by $B / \sigma^2$.}
+  \label{tab:variance}
+\end{table}
+
+\section{The exact skewness}
+\label{sec:skew}
+
+A Gaussian is symmetric, so one way to prove that $\nu_{\eta,B}$ is not Gaussian is to show that it is lopsided.
+
+\begin{proposition}
+  \label{prop:skew}
+  The long-run skewness is
+  \begin{equation*}
+    \Skew X = \frac{\sqrt{\eta}\,(2-\eta)^{3/2}}{3 - 3\eta + \eta^2} \cdot \frac{1 - 2p}{\sqrt{B p (1-p)}}.
+  \end{equation*}
+\end{proposition}
+
+\begin{proof}
+  A single vote is $b = 2(I - p)$ with $I$ a Bernoulli($p$) variable, so $\kappa_2(b) = 4p(1-p)$ and $\kappa_3(b) = 8 p (1-p)(1-2p)$.
+  The batch vote $c$ is an average of $B$ independent votes, so $\kappa_2(c) = \kappa_2(b)/B$ and $\kappa_3(c) = \kappa_3(b)/B^2$, giving $\Skew c = (1-2p)/\sqrt{Bp(1-p)}$.
+  Cumulants add over the independent terms of~\eqref{eq:series}; with $r = 1 - \eta$,
+  \begin{equation*}
+    \kappa_2(X) = \frac{\eta^2 \kappa_2(c)}{1 - r^2}, \qquad \kappa_3(X) = \frac{\eta^3 \kappa_3(c)}{1 - r^3},
+    \qquad \text{so} \qquad \Skew X = \Skew c \cdot \frac{(1 - r^2)^{3/2}}{1 - r^3}.
+  \end{equation*}
+  Substituting $1 - r^2 = \eta(2-\eta)$ and $1 - r^3 = \eta(3 - 3\eta + \eta^2)$ gives the formula.
+\end{proof}
+
+For balanced data ($p = \tfrac12$) the skewness is $0$.
+With one outlier in $32$ and $B = 16$ it is about $0.29$ at $\eta = 0.05$ and $1.0$ at $\eta = 0.5$, which is far from symmetric; simulations agree (Figure~\ref{fig:fractals}f).
+
+\section{The large-batch limit}
+
+\begin{proposition}
+  \label{prop:clt}
+  For fixed $\eta$ and $p$, as $B \to \infty$,
+  \begin{equation*}
+    \sqrt{B}\, X \to \mathcal{N}\!\left(0, \frac{\sigma^2 \eta}{2 - \eta}\right) \quad \text{in distribution.}
+  \end{equation*}
+\end{proposition}
+
+\begin{proof}
+  By Proposition~\ref{prop:average}, $\sqrt B X = \frac{1}{\sqrt B} \sum_{j=1}^B X^{(j)}$ with the $X^{(j)}$ independent, with mean $0$ and variance $\sigma^2\eta/(2-\eta)$ (Proposition~\ref{prop:variance} with $B = 1$).
+  Apply the central limit theorem.
+\end{proof}
+
+So very large batches do make the error Gaussian, but with the variance of Proposition~\ref{prop:variance}, not that of~\eqref{eq:gaussian}.
+The skewness formula shows how large ``very large'' is: it vanishes only when $Bp$ is large, that is, when a typical batch contains \emph{many} of the disagreeing points.
+For the outlier data set with $B = 16$, $Bp = 1/2$, so the skewness stays large.
+
+Even the fairest Gaussian comparison, with the exact variance, fails: the true distribution is bounded, can be skewed, and, as the next chapters show, can be fractal or singular.
+
+% ================================================================ chapter 5
+\chapter{Fractals}
+\label{ch:fractals}
+
+In this chapter we use balanced data, so the votes are $b = \pm 1$ and $c \in \{-1, -1 + \tfrac2B, \dots, 1\}$.
+
+\begin{figure}[tbp]
+  \centering
+  \includegraphics[width=\linewidth]{fractals.pdf}
+  \caption{Long-run distributions of SGD from $10^6$ independent runs; panels (a), (b), (e), (f) and (g) show a Gaussian of the same variance for comparison. Rows: batch size $B = 1$ (top, balanced data) and $B = 16$ (bottom). Columns: from nearly Gaussian to fractal. (a) Small steps: close to Gaussian. (b) $\eta = 1/2$: uniform. (c) $\eta = 2/3$: the Cantor set. (d) Three data points in the plane: each dot is the weight vector $(w_1, w_2)$ of one run after many steps, and together they form the Sierpi\'nski triangle, with the optimum (star) in its largest hole. (e) Balanced data, $\eta = 1/2$: averaging $16$ votes looks Gaussian. (f) One outlier in $32$, $\eta = 1/2$: skewed, and singular (Chapter~\ref{ch:golden}). (g) $\eta = 0.95$: a fractal comb. (h) The same three data points at $\eta = 0.95$, again plotting the weights: a triangular fractal; the inset zooms in on the optimum, which sits in a gap.}
+  \label{fig:fractals}
+\end{figure}
+
+\section{An iterated function system}
+
+Each step of~\eqref{eq:recursion} applies one of $B + 1$ maps, chosen at random according to the vote $c$:
+\begin{equation*}
+  f_c(x) = (1-\eta)\, x + \eta c.
+\end{equation*}
+For $B = 1$ these are $f_\pm(x) = (1-\eta)x \pm \eta$.
+All of them are similarities with ratio $1 - \eta$, so the support of $\nu_{\eta,B}$ is the attractor $K$ with $K = \bigcup_c f_c(K)$~\cite{Hut81}.
+
+\section{Step size $1/2$: uniform}
+
+\begin{proposition}
+  \label{prop:uniform}
+  For $B = 1$ and $\eta = 1/2$, $\nu_{1/2}$ is the uniform distribution on $[-1, 1]$.
+\end{proposition}
+
+\begin{proof}
+  This is classical~\cite{PSS00}.
+  With $\eta = 1/2$, put $U = (X + 1)/2$ and $d_k = (b_k + 1)/2$, so that
+  \begin{equation*}
+    U = \frac{d_1}{2} + \frac{d_2}{4} + \frac{d_3}{8} + \cdots,
+  \end{equation*}
+  where each $d_k$ is $0$ or $1$ with probability $\tfrac12$, independently, like a fair coin.
+  So $U$ is the number whose binary expansion is $0.d_1 d_2 d_3 \ldots$, with each binary digit chosen by a coin flip.
+  The first flip decides whether $U$ lies in $[0, \tfrac12]$ or $[\tfrac12, 1]$, each with probability $\tfrac12$; the second decides which half of that half, and so on.
+  After $n$ flips, $U$ is equally likely to lie in each of the $2^n$ intervals of length $2^{-n}$, which is exactly how a uniform random number on $[0, 1]$ behaves.
+  Hence $U$ is uniform on $[0, 1]$, and $X = 2U - 1$ is uniform on $[-1, 1]$.
+\end{proof}
+
+So even at $\eta = 1/2$ the distribution is not Gaussian.
+With $B = 16$, the error is the average of $16$ independent uniforms, which is very close to a Gaussian (Figure~\ref{fig:fractals}e): on balanced data, batching does smooth out moderate step sizes.
+
+\section{Large steps: gaps at every scale}
+
+\begin{proposition}
+  \label{prop:gaps}
+  The images $f_c([-1, 1])$ are pairwise disjoint if and only if
+  \begin{equation*}
+    \eta > \frac{B}{B+1}.
+  \end{equation*}
+  In that case $\nu_{\eta,B}$ lives on a Cantor-type set $K$ of zero length and Hausdorff dimension
+  \begin{equation*}
+    \dim K = \frac{\log (B+1)}{\log \frac{1}{1-\eta}} < 1.
+  \end{equation*}
+\end{proposition}
+
+\begin{proof}
+  Each image $f_c([-1,1])$ is an interval of length $2(1-\eta)$ centred at $\eta c$, and neighbouring centres are $2\eta/B$ apart.
+  The intervals are disjoint exactly when $2\eta/B > 2(1 - \eta)$, which rearranges to $\eta > B/(B+1)$.
+  Then the open set condition holds with the open interval $(-1, 1)$, so $\dim K$ is the similarity dimension of $B + 1$ maps with ratio $1 - \eta$.
+  This is less than $1$, so $K$ has zero length.
+\end{proof}
+
+For $B = 1$ the condition is $\eta > 1/2$.
+
+\begin{example}[The Cantor set]
+  \label{ex:cantor}
+  For $B = 1$ and $\eta = 2/3$, each kick is worth a third of the one before, and with $e_k = b_k + 1$,
+  \begin{equation*}
+    \frac{X + 1}{2} = \frac{e_1}{3} + \frac{e_2}{9} + \frac{e_3}{27} + \cdots, \qquad e_k \in \{0, 2\}.
+  \end{equation*}
+  This is a number written in base $3$, $0.e_1 e_2 e_3 \ldots$, in which the digit $1$ never appears.
+  A first digit of $1$ would put the number in the middle third $(\tfrac13, \tfrac23)$, so that third is never reached; the second digit then rules out the middle third of each remaining piece, and so on.
+  What is left is exactly the middle-thirds Cantor set, of dimension $\log 2/\log 3 \approx 0.63$.
+  The optimum $X = 0$ lies in the middle gap $(-\tfrac13, \tfrac13)$: started anywhere in $K$, SGD is \emph{never} closer than $1/3$ to the optimum.
+  Camuto et al.~\cite{CDE21} use this example to show that the long-run distribution of SGD can be a fractal.
+\end{example}
+
+\begin{example}[A comb at $B = 16$]
+  \label{ex:comb}
+  For $B = 16$, gaps need $\eta > 16/17 \approx 0.94$.
+  At $\eta = 0.95$ the error lives on $17$ pieces, each a twentieth of the size, each of which splits into $17$ smaller pieces, and so on; the dimension is $\log 17 / \log 20 \approx 0.95$.
+  The probabilities are not spread evenly over the pieces: votes near $0$ are the most likely, so the middle pieces carry the most weight.
+  This is the ``fractal comb'' in Figure~\ref{fig:fractals}g: the same data and batch size that look Gaussian at $\eta = 1/2$ become a fractal dust at large step sizes.
+\end{example}
+
+Bigger batches need bigger steps before gaps appear, but every batch size has a range of step sizes where this happens.
+
+\section{Small steps: overlaps}
+
+When $\eta \le B/(B+1)$ the images overlap, there are no gaps, and one might expect a smooth distribution.
+For $B = 1$, Solomyak proved that for almost every $\eta \in (0, 1/2)$ this is true: $\nu_\eta$ has a density~\cite{Sol95}.
+Averaging independent copies preserves having a density (a convolution with an absolutely continuous distribution is absolutely continuous), so by Proposition~\ref{prop:average} the same is true for every $B$.
+But ``almost every'' is not ``every'', as Chapter~\ref{ch:golden} shows.
+
+\section{Two dimensions: the Sierpi\'nski triangle}
+
+Now take three data points $c_1, c_2, c_3$ at the corners of an equilateral triangle in the plane, with losses $L_i(w) = \tfrac12 |w - c_i|^2$, and $B = 1$.
+The optimum $w^\ast$ is the centre of the triangle.
+With $\eta = 1/2$, one SGD step is $w \leftarrow (w + c_i)/2$: jump halfway to a random corner.
+This is the chaos game~\cite{Bar88}, and its attractor is the Sierpi\'nski triangle, of dimension $\log 3/\log 2 \approx 1.58$.
+Here the parameter $w = (w_1, w_2)$ is itself a point in the plane, so instead of the error $X = w - w^\ast$ we plot the weights directly: each dot in Figure~\ref{fig:fractals}d is the weight vector $w$ of one run of SGD after many steps.
+The error $w - w^\ast$ gives the same picture, shifted so that the optimum sits at the origin.
+
+\begin{proposition}
+  \label{prop:sierpinski}
+  Started anywhere in the Sierpi\'nski triangle, SGD never comes closer to the optimum than $\sqrt3/12 \approx 0.144$ (for a triangle of side $1$).
+\end{proposition}
+
+\begin{proof}
+  Each step maps the big triangle onto one of the three half-size corner triangles, so the attractor lies in their union, which leaves out the open middle triangle.
+  The optimum is the centre of the middle triangle, and its distance to the edges of the middle triangle is the inradius of a triangle of side $1/2$, which is $\sqrt3/12$.
+\end{proof}
+
+So SGD never visits the answer it is trying to find; the optimum sits in the largest hole of the fractal.
+
+\paragraph{Mini-batches.}
+With batches of $B = 16$, the batch average of the corners is no longer a corner but one of the $153$ points of a triangular grid with spacing $1/16$, weighted by the multinomial distribution.
+Each step shrinks the triangle by the factor $1 - \eta$ towards one of these grid points, giving $153$ copies centred $\eta/16$ apart.
+As in Proposition~\ref{prop:gaps}, the copies are disjoint exactly when $1 - \eta < \eta/16$, that is, when $\eta > 16/17$, the same threshold as in one dimension.
+At $\eta = 0.95$ the long-run distribution lives on a triangular array of small triangles, each made of smaller triangles, with dimension $\log 153 / \log 20 \approx 1.68$ (Figure~\ref{fig:fractals}h).
+The optimum again falls in a gap: in $10^6$ samples, SGD never came closer to it than $0.02$.
+
+% ================================================================ chapter 6
+\chapter{The golden ratio}
+\label{ch:golden}
+
+We continue with balanced data, and first take $B = 1$.
+Single-point SGD on this problem is an infinite Bernoulli convolution, a link noted by Shirokoff and Zaleski~\cite{SZ24}, who point out that Erd\H{o}s's theorem then makes the long-run distribution singular for some step sizes.
+
+\section{Collisions}
+
+Take $\eta = 1 - 1/\varphi \approx 0.382$, so that $1 - \eta = 1/\varphi$ and the kicks in~\eqref{eq:series} are worth powers of $1/\varphi$.
+Since $\varphi^2 = \varphi + 1$,
+\begin{equation*}
+  1 - \frac{1}{\varphi} - \frac{1}{\varphi^2} = 0.
+\end{equation*}
+So, unlike with decimals, two different sequences of votes can add up to exactly the same number.
+
+\begin{example}
+  \label{ex:kicks}
+  The first three kicks are worth
+  \begin{equation*}
+    \eta \approx 0.382, \qquad \frac{\eta}{\varphi} \approx 0.236, \qquad \frac{\eta}{\varphi^2} \approx 0.146,
+  \end{equation*}
+  and the first is exactly the sum of the other two.
+  So the vote sequences $+--$ and $-++$ give the same error:
+  \begin{equation*}
+    0.382 - 0.236 - 0.146 = 0 = -0.382 + 0.236 + 0.146.
+  \end{equation*}
+  After three steps, the $8$ equally likely sequences land on only $7$ different points, and $X = 0$ is twice as likely as any other.
+  Since the next votes are added on top of the same starting point, every later sequence that begins with $+--$ collides with the one that begins with $-++$, so collisions multiply as SGD runs.
+\end{example}
+
+For a typical step size, such as $\eta = 0.37$, this never happens: all $2^n$ sequences of $n$ votes land on different points, each with probability $2^{-n}$.
+This can be proved: $1 - \eta = 63/100$, and if two sequences collided, multiplying the difference by $100^n$ and dividing by the power of $100$ in the last differing term would leave $\pm 2 \cdot 63^k$ equal to a multiple of $100$, which is impossible.
+At the golden ratio the opposite happens: the more steps SGD takes, the more different sequences end up at exactly the same point (Table~\ref{tab:collisions}).
+
+\begin{table}[tbp]
+  \centering
+  \begin{tabular}{rrrrr}
+    \toprule
+    & & \multicolumn{2}{c}{golden ratio, $\eta \approx 0.382$} & $\eta = 0.37$ \\
+    \cmidrule(lr){3-4} \cmidrule(lr){5-5}
+    steps $n$ & sequences $2^n$ & \shortstack{distinct\\points} & \shortstack{most sequences\\on one point} & \shortstack{distinct\\points} \\
+    \midrule
+    3  & 8     & 7    & 2  & 8 \\
+    6  & 64    & 33   & 4  & 64 \\
+    10 & 1024  & 232  & 10 & 1024 \\
+    14 & 16384 & 1596 & 26 & 16384 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Where the first $n$ votes of single-point SGD can put the error, on balanced data. At the golden-ratio step size, many sequences land on the same point, and the most popular point collects more and more of them.}
+  \label{tab:collisions}
+\end{table}
+
+\paragraph{Why this makes the distribution ``lumpy''.}
+After $14$ steps, the $16384$ equally likely sequences are squeezed onto only $1596$ points, about $10\%$ as many, and unevenly: one point is $26$ times as likely as a point reached by a single sequence.
+Running SGD for longer does not even this out.
+The fraction of distinct points keeps shrinking ($23\%$ after $10$ steps, $10\%$ after $14$), so the probability keeps concentrating onto relatively fewer and fewer places.
+
+By \emph{lumpy} we mean that if we draw a histogram of the long-run error and make the bins narrower and narrower, a distribution with a density settles down to a smooth curve, but this one never does.
+Some narrow bins keep catching far more than their fair share, and the spikes do not flatten out at any scale.
+Figure~\ref{fig:lumpy} shows this by zooming into the histogram.
+
+\begin{figure}[tbp]
+  \centering
+  \includegraphics[width=\linewidth]{lumpy.pdf}
+  \caption{Zooming into the long-run histogram of single-point SGD on balanced data ($10^7$ runs, $200$ bins per panel). Each panel magnifies the shaded window of the panel to its left by a factor of $10$. Top: at $\eta = 0.37$ the histogram flattens out as we zoom in, as a distribution with a density would (Solomyak's theorem covers almost every $\eta$, so whether this particular $\eta$ has a density is not proven). Bottom: at the golden-ratio step size it stays just as jagged at every magnification, with the same pattern of dips repeating at smaller and smaller scales.}
+  \label{fig:lumpy}
+\end{figure}
+
+The next theorem makes this precise: the distribution has no density at all.
+
+\section{Erd\H{o}s's theorem}
+
+\begin{theorem}[Erd\H{o}s~\cite{Erd39}]
+  \label{thm:erdos}
+  If $1/(1-\eta)$ is a Pisot number and $0 < \eta < 1/2$, then $\nu_\eta$ is singular: it has no density.
+\end{theorem}
+
+\paragraph{Idea of the proof for the golden ratio.}
+We sketch Erd\H{o}s's argument~\cite{Erd39}; see~\cite{PSS00} for a full account.
+Since the terms of~\eqref{eq:series} are independent and $\E\, e^{is b} = \cos s$ for $b = \pm 1$, the characteristic function is
+\begin{equation*}
+  \hat\nu_\eta(t) = \prod_{k=0}^{\infty} \cos\!\big(\eta (1-\eta)^k t\big).
+\end{equation*}
+For the golden ratio, $\eta(1-\eta)^k = \varphi^{-(k+2)}$, so along $t_n = \pi \varphi^{n+2}$ the factors become $\cos(\pi \varphi^m)$.
+Since $\varphi^m$ is within $|\psi|^m$ of an integer, these factors are close to $\pm 1$, and $|\hat\nu_\eta(t_n)|$ stays bounded away from zero (numerically it settles at about $0.0066$).
+By the Riemann--Lebesgue lemma~\ref{lem:rl}, $\nu_\eta$ is therefore not absolutely continuous, and since it has no atoms, the law of pure types (Theorem~\ref{thm:pure}) makes it purely singular.
+
+Figure~\ref{fig:singular} shows this: for a nearby step size the Fourier transform decays, but at the golden-ratio step size it does not.
+
+\begin{figure}[tbp]
+  \centering
+  \includegraphics[width=.75\linewidth]{singular.pdf}
+  \caption{Largest value of the exact Fourier transform $|\hat\nu_\eta(t)|$ ($B = 1$, balanced data) in windows of frequency $t$. For $\eta = 0.37$ it appears to decay towards zero (computed for $t \le 3 \times 10^4$), as it would for a distribution with a density. At the golden-ratio step size $\eta = 1 - 1/\varphi$ it does not decay: along $t = \pi\varphi^{n+2}$ it stays at about $0.0066$, so the distribution is singular.}
+  \label{fig:singular}
+\end{figure}
+
+\section{Mini-batches do not help}
+
+\begin{corollary}
+  \label{cor:golden}
+  At the golden-ratio step size, $\nu_{\eta,B}$ is singular for every batch size $B$.
+\end{corollary}
+
+\begin{proof}
+  By Proposition~\ref{prop:average}, $X$ is the average of $B$ independent copies of the single-point error, so
+  \begin{equation*}
+    \hat\nu_{\eta,B}(t) = \hat\nu_\eta(t/B)^B.
+  \end{equation*}
+  Along $t = B t_n$ this stays at about $0.0066^B > 0$, so $\nu_{\eta,B}$ is not absolutely continuous, and by the law of pure types it is singular.
+\end{proof}
+
+For $B = 16$ the plateau is $0.0066^{16} \approx 10^{-35}$: far too small to see in a histogram, but not zero.
+
+\begin{remark}
+  \label{rem:outlier-singular}
+  The same argument shows that the skewed distribution of Figure~\ref{fig:fractals}f (one outlier in $32$, $\eta = 1/2$, $B = 16$) is singular, although $\eta$ is far below the gap threshold.
+  At $\eta = 1/2$ the single-point error is $X = 2(U - p)$ with $U = \sum_{\ell \ge 1} 2^{-\ell} \zeta_\ell$, where the $\zeta_\ell$ are independent Bernoulli$(p)$ binary digits; this is the classical biased binary-digit distribution, and the new step is the extension to mini-batches.
+  Its Fourier transform is $\hat\nu_U(s) = \prod_{\ell \ge 1} (1 - p + p\,e^{is2^{-\ell}})$, and at $s = 2\pi \cdot 2^m$ the first $m$ factors equal $1$, so $|\hat\nu_U(2\pi \cdot 2^m)| = \gamma := \prod_{\ell \ge 1} |1 - p + p\,e^{2\pi i 2^{-\ell}}|$ for every $m$.
+  For $p \ne 1/2$ every factor is at least $|1 - 2p| > 0$, and with $\theta_\ell = 2\pi \cdot 2^{-\ell}$ each factor satisfies $1 - |1 - p + p\,e^{i\theta_\ell}| \le p\,\theta_\ell^2$, which is summable, so $\gamma > 0$.
+  By Proposition~\ref{prop:average}, $|\hat\nu_{1/2,B}(B\pi \cdot 2^m)| = \gamma^B$ does not tend to $0$, so the distribution has no density.
+  It has no atoms, because each binary digit sequence has probability $0$ and averaging with independent copies cannot create atoms, so by the law of pure types it is singular.
+  This is consistent with the spiky histogram in Figure~\ref{fig:fractals}f.
+\end{remark}
+
+\section{Beyond the golden ratio}
+
+The same argument works for every Pisot number, for instance the plastic number $\approx 1.3247$, the smallest Pisot number, which corresponds to $\eta \approx 0.245$.
+Pisot step sizes are \emph{proven} to give singular distributions; whether any other step sizes in $(0, 1/2)$ do is a famous open problem~\cite{PSS00}.
+
+% ================================================================ chapter 7
+\chapter{General data: heavy tails}
+\label{ch:tails}
+
+\section{The random affine recursion}
+
+With general data $(a_i, y_i)$, $i = 1, \dots, n$, still fitting $y = wa$, the SGD step on a batch $S$ is $w \leftarrow w - \eta\, \frac1B \sum_{i \in S} a_i (a_i w - y_i)$.
+Writing $X = w - w^\ast$, $r_i = y_i - a_i w^\ast$ for the residuals at the optimum, and $\langle \cdot \rangle_S$ for the average over the batch, this becomes
+\begin{equation}
+  X_{n+1} = A_{n+1} X_n + \xi_{n+1}, \qquad A = 1 - \eta \langle a^2 \rangle_S, \qquad \xi = \eta\, \langle a r \rangle_S,
+  \label{eq:affine}
+\end{equation}
+with $(A_n, \xi_n)$ independent and identically distributed.
+This is the setting in which G\"urb\"uzbalaban et al.~\cite{GSZ21} applied Kesten's theorem to SGD; we follow their approach and add the mini-batch analysis.
+$A$ says how much a step shrinks (or stretches) the error, and $\xi$ is the kick.
+Unlike Chapters~\ref{ch:model}--\ref{ch:golden}, the shrink factor now depends on the batch.
+Write $m(\cdot)$ for the average over all data points; since $w^\ast$ is the least-squares solution, $m(a r) = 0$.
+
+\section{Three regimes}
+
+The same backward-iteration argument as in Theorem~\ref{thm:exists} shows that if $\E \log |A| < 0$, then $X_n$ converges in distribution to a unique stationary distribution $\nu_{\eta,B}$, the distribution of $\sum_{k \ge 0} A_1 \cdots A_k\, \xi_{k+1}$~\cite{DF99, BDM16}.
+The behaviour of this distribution is governed by the shrink factors $A$, and there are three regimes.
+
+\begin{enumerate}
+  \item \textbf{Every step contracts}: $|A| \le \rho < 1$ for every batch (this needs every $a_i \ne 0$).
+    Then $X$ stays in a bounded interval, so $\nu_{\eta,B}$ is bounded and cannot be Gaussian; it may be fractal, as in Chapter~\ref{ch:fractals}.
+    A batch consisting of the point with the largest $a_i^2$ repeated $B$ times is always possible, so this regime is $\eta < 2/\max_i a_i^2$, for every $B$.
+  \item \textbf{Some steps stretch, but contraction wins on average}: $\mathbb{P}(|A| > 1) > 0$ but $\E \log |A| < 0$.
+    Most steps still shrink the error, but occasionally a run of stretching steps occurs, and their effects multiply.
+    These runs produce rare, very large excursions, which give power-distribution tails (Theorem~\ref{thm:kesten}).
+  \item \textbf{Stretching wins on average}: $\E \log |A| > 0$.
+    Then the product $A_1 \cdots A_n$ grows exponentially by the law of large numbers, the iterates do not settle to any distribution, and training blows up.
+\end{enumerate}
+
+\section{Kesten's theorem}
+
+\begin{theorem}[Kesten~\cite{Kes73}, Goldie~\cite{Gol91}]
+  \label{thm:kesten}
+  Suppose $\E \log|A| < 0$ and $\mathbb{P}(|A| > 1) > 0$, and that $A$ and $\xi$ take finitely many values.
+  Then there is a unique $\alpha > 0$ with
+  \begin{equation*}
+    \E\, |A|^{\alpha} = 1.
+  \end{equation*}
+  If, in addition, $\log|A|$ (given $A \neq 0$) is \emph{non-arithmetic}, that is, not supported on a lattice $h\mathbb{Z}$, and $X$ is not a constant, then
+  \begin{equation*}
+    \mathbb{P}(|X| > x) \sim C x^{-\alpha} \qquad \text{as } x \to \infty, \text{ for some } C > 0.
+  \end{equation*}
+\end{theorem}
+
+The existence and uniqueness of $\alpha$ follow from convexity: $\alpha \mapsto \E |A|^\alpha$ equals $1$ at $\alpha = 0$, decreases at first because its slope there is $\E \log |A| < 0$, and grows to infinity because $|A| > 1$ with positive probability.
+In the arithmetic case the tail still decays like $x^{-\alpha}$ up to bounded oscillation~\cite{BDM16}.
+For the data set of Figure~\ref{fig:heavy-tails}, with $K$ now the number of points in a batch with $a_i^2 = 5$, $A$ takes the values $1 - \eta(1 + 4K/B)$, and one can check that $\log |A|$ is non-arithmetic for all but countably many $\eta$.
+
+A distribution with $\mathbb{P}(|X| > x) \sim C x^{-\alpha}$ has $\E |X|^q < \infty$ exactly when $q < \alpha$.
+So when $\alpha \le 2$ the variance is infinite, and when $\alpha \le 1$ even the mean does not exist.
+
+\section{The exact variance, and a consistency check}
+
+\begin{proposition}
+  \label{prop:general-variance}
+  If $\E A^2 < 1$, the long-run variance is
+  \begin{equation*}
+    \Var X = \frac{\E \xi^2}{1 - \E A^2}
+    = \frac{\eta\, m(a^2 r^2) / B}{2 m(a^2) - \eta \left[ m(a^2)^2 + \big(m(a^4) - m(a^2)^2\big)/B \right]}.
+  \end{equation*}
+\end{proposition}
+
+\begin{proof}
+  The first formula is the standard second moment of the stationary solution of~\eqref{eq:affine}~\cite{BDM16}: since $m(ar) = 0$ the mean is $0$, and squaring~\eqref{eq:affine} gives $\E X^2 = \E A^2\, \E X^2 + \E \xi^2$.
+  For a batch of $B$ independent points, $\E \langle a^2 \rangle_S^2 = m(a^2)^2 + (m(a^4) - m(a^2)^2)/B$ and $\E \langle ar \rangle_S^2 = m(a^2 r^2)/B$, which gives the second.
+\end{proof}
+
+For $B = 1$ this is $\eta\, m(a^2 r^2) / (2 m(a^2) - \eta\, m(a^4))$, and for the model problem of Chapter~\ref{ch:model} it reduces to Proposition~\ref{prop:variance}.
+It blows up exactly when $\E A^2 = 1$; in Regime~2 this is when Kesten's $\alpha$ equals $2$, since by convexity $\alpha > 2$ if and only if $\E A^2 < 1$.
+
+\section{What the batch size does}
+
+Averaging over a batch concentrates $A$ around $1 - \eta\, m(a^2)$, so very stretching steps become rarer.
+At moderate step sizes this pushes $\alpha$ up and the tails become lighter.
+But a batch made entirely of the most stretching points always has positive probability, so whenever such a batch stretches, the tails are still a power law.
+This agrees with the observation that the tail index is controlled by the ratio of step size to batch size~\cite{GSZ21}.
+
+Figure~\ref{fig:heavy-tails} illustrates this on a data set where $80\%$ of points have $a_i^2 = 1$ and $20\%$ have $a_i^2 = 5$, with residuals $r_i = \pm 1$.
+For $B = 16$ the tails are power laws for every $\eta$ between $0.4$ and the blow-up threshold $\eta \approx 1.17$, but $\alpha < 2$ only in the narrow window $1.06 < \eta < 1.17$ just below that threshold, where the variance is infinite.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{heavy_tails.pdf}
+  \caption{Heavy tails. (a) The tail $\mathbb{P}(|X| > x)$ of the long-run error of SGD with $B = 16$ at $\eta = 1.1$ (from $10^6$ runs) follows the power law predicted by Kesten's theorem, with $\alpha \approx 1.20$, so the variance is infinite; a Gaussian tail drops off almost immediately. (b) Kesten's tail index $\alpha$ against step size for $B = 1, 4, 16, 64$, with tail indices for $B = 16$ estimated from simulations using the Hill estimator. Bigger batches give lighter tails at moderate step sizes, but every batch size reaches $\alpha < 2$ before SGD blows up.}
+  \label{fig:heavy-tails}
+\end{figure}
+
+% ================================================================ chapter 8
+\chapter{Discussion}
+\label{ch:discussion}
+
+\section{Practical consequences}
+
+Many models are trained with SGD or its variants at a step size that stays constant for long stretches, so the model we end up using is not $w^\ast$.
+It is a random draw from the long-run distribution $\nu_{\eta,B}$.
+Knowing the shape of $\nu_{\eta,B}$ therefore tells us what we have really trained, and several practical questions depend on it.
+
+\paragraph{How far from the optimum is the trained model?}
+The usual answer comes from the Gaussian picture: the error is about $\sqrt{\sigma^2 \eta/(2B)}$ and large deviations are vanishingly rare.
+Chapter~\ref{ch:tails} shows this can be badly wrong.
+With heavy tails, rare but enormous excursions away from the optimum are guaranteed to happen eventually, and when $\alpha \le 2$ the variance is infinite, so the root-mean-square error is infinite and the Gaussian error bar has no counterpart.
+Such excursions are one plausible source of the sudden loss spikes seen in training, though we have not tested this.
+
+\paragraph{Choosing the step size and batch size.}
+The classical stability condition for gradient descent, $\eta < 2/\lambda_{\max}$, only asks whether training diverges.
+Kesten's theorem gives a finer picture: for each batch size it predicts the step size at which heavy tails appear, the step size at which the variance becomes infinite ($\alpha = 2$) and the step size at which training blows up (Figure~\ref{fig:heavy-tails}b).
+For least squares these thresholds depend on the data only through averages such as $\E|1 - \eta \langle a^2 \rangle_S|^\alpha$, so they can be computed in advance; for neural networks they would have to be estimated.
+A bigger batch costs more per step but buys a smaller and better-behaved error, and in this model these formulas make that trade-off precise.
+
+\paragraph{Averaging and learning-rate decay.}
+Two standard fixes for SGD's noise are to shrink the step size over time, which squeezes $\nu_{\eta,B}$ onto $w^\ast$, and to average the iterates~\cite{PJ92}.
+Averaging relies on the fluctuations cancelling out, which is guaranteed when the variance is finite.
+With heavy tails the average converges more slowly, and if $\alpha \le 1$ the distribution does not even have a finite mean, so averaging cannot be trusted at all.
+
+\paragraph{Testing the theory people actually use.}
+Much of the current theory of SGD approximates it by a continuous process with Gaussian noise~\cite{MHB17,LTE17}.
+The examples in this report are simple enough to be solved exactly, so they act as test cases that show precisely where these approximations break down: when $\eta$ is not small, or when the disagreeing data are rare, the distribution can be skewed, bounded, fractal, singular or heavy-tailed instead of Gaussian.
+Heavy tails have also been reported in neural-network training, in the gradient noise~\cite{SSG19} (a finding sensitive to how it is measured) and in the iterates~\cite{GSZ21}, so they are not confined to toy problems.
+
+\paragraph{Connections to classical mathematics.}
+The shape of SGD's error is decided by fractal geometry, probability theory (Kesten's theorem) and number theory (Pisot numbers and Erd\H{o}s's theorem).
+
+\section{Limitations}
+
+\begin{itemize}
+  \item \textbf{One dimension.} Apart from the Sierpi\'nski example, all models have a single parameter. In $d$ dimensions $A$ becomes a random matrix; Kesten's theorem covers this case~\cite{Kes73, BDM16}, but we have not explored it.
+  \item \textbf{Linear models.} The loss is quadratic, so the recursion is exactly affine. For neural networks the recursion is non-linear and only approximately affine near a minimum.
+  \item \textbf{Sampling with replacement.} In practice batches are often drawn without replacement within an epoch. This makes the votes dependent and breaks Proposition~\ref{prop:average}; for $B \ll N$ the difference is small, but our running example has $B = 16$ and $N = 32$, where it is not.
+  \item \textbf{Constant step size.} Practical schedules decay $\eta$, which shrinks $\nu_{\eta,B}$ towards $w^\ast$; our results describe each stage of such a schedule, not its limit.
+  \item \textbf{Synthetic data.} Except for Figure~\ref{fig:gd-vs-sgd}, all data sets are constructed by hand.
+  \item \textbf{Proved versus observed.} The $B = 16$ Sierpi\'nski gap, the Hill-estimated tail indices and the smoothness at $\eta = 0.37$ are numerical observations, not theorems.
+\end{itemize}
+
+\section{Future work}
+
+The most useful next step is an experiment on a real data set: estimate the tail index of SGD's error across step sizes and batch sizes and compare with Kesten's prediction computed from the data.
+Further directions are the multi-dimensional case, decaying step sizes, and extending the formal proofs of Appendix~\ref{app:lean} to general data with mini-batches.
+
+% ================================================================ chapter 9
+\chapter{Conclusion}
+\label{ch:conclusion}
+
+In the model problem, mini-batch SGD with a constant step size is a sum of random kicks, each worth $(1-\eta)$ times the one before, and in every setting we study its long-run distribution is never exactly Gaussian.
+With batch size $B$ it is the average of $B$ independent single-point errors, so batching shrinks the error but keeps its non-Gaussian features: with $B = 16$, a single outlier among $32$ points makes it skewed, and large steps make it a fractal comb.
+Depending on the step size and the data:
+\begin{itemize}
+  \item in the model problem its variance exceeds the Gaussian prediction by the factor $2/(2-\eta)$, and it is skewed when disagreeing points are rare;
+  \item it is bounded and can be fractal (the Cantor set, the Sierpi\'nski triangle), with the optimum in a gap that SGD never enters;
+  \item at golden-ratio-type step sizes, number theory makes it singular, by Erd\H{o}s's theorem (Theorem~\ref{thm:erdos}, Corollary~\ref{cor:golden});
+  \item on general data it can have heavy power-distribution tails with infinite variance, by Kesten's theorem (Theorem~\ref{thm:kesten}).
+\end{itemize}
+In these examples the Gaussian picture is a good approximation only when $\eta$ is small or a typical batch contains many disagreeing points, and even then, in the model problem, its variance is too small by the factor $2/(2-\eta)$.
+
+% ================================================================ appendices
+\appendix
+
+\chapter{Numerical methods}
+\label{app:numerics}
+
+All figures are produced by the Python scripts in \texttt{visualisations/} (NumPy and Matplotlib), with a fixed random seed.
+
+\paragraph{Long-run samples.}
+To sample $\nu_{\eta,B}$ we run $10^6$ independent copies of~\eqref{eq:recursion} from $X_0 = 0$ until $(1-\eta)^n < 10^{-6}$, so that by the proof of Theorem~\ref{thm:exists} the starting point has no visible influence.
+The scripts check the simulated variance and skewness against Propositions~\ref{prop:variance} and~\ref{prop:skew}.
+
+\paragraph{Heavy tails.}
+For~\eqref{eq:affine} we run $10^6$ copies for $2000$ steps ($2 \times 10^5$ for the Hill estimates in Figure~\ref{fig:heavy-tails}b).
+Kesten's $\alpha$ is found by bisection on $\E |A|^\alpha = 1$, using the binomial distribution of the number of large points in a batch.
+The tail index of a sample is estimated with the Hill estimator, $\hat\alpha = \big(\frac1k \sum_{i=1}^k \log (x_{(i)} / x_{(k+1)})\big)^{-1}$, where $x_{(1)} \ge x_{(2)} \ge \dots$ are the sorted values of $|X|$ and $k$ is $1\%$ of the sample.
+
+\paragraph{Fourier transform.}
+$\hat\nu_\eta$ is computed exactly from its product formula, truncated once the remaining factors equal $1$ to machine precision.
+Because it oscillates rapidly, Figure~\ref{fig:singular} plots the largest value in each of $59$ logarithmically spaced windows of $t$.
+
+\paragraph{GD versus SGD.}
+Figure~\ref{fig:gd-vs-sgd} uses $N = 10^6$ points with $20$ features whose scales span a condition number of $100$, noise of standard deviation $0.5$, GD with step $1/\lambda_{\max}$, and SGD with $B = 16$ and $\eta = 0.05$, each run for $5$ seconds.
+
+\chapter{Formal verification in Lean}
+\label{app:lean}
+
+The elementary results of this report are formally verified in the Lean~4 proof assistant with the Mathlib library, in the folder \texttt{lean/}.
+Every proof is checked by the computer and uses only Lean's standard axioms.
+\texttt{MiniBatch} proves the elementary results for every batch size $B$; the other files cover single-point SGD ($B = 1$), and \texttt{Regimes} treats the general recursion~\eqref{eq:affine} for $B = 1$.
+
+\begin{center}
+  \begin{tabular}{p{.22\linewidth}p{.7\linewidth}}
+    \toprule
+    File & Verified results \\
+    \midrule
+    \texttt{TwoPoints} & least-squares solution of a balanced data set; one SGD step is $X \leftarrow (1-\eta) X \pm \eta$ \\
+    \texttt{LongRun} & unrolling formula; the weights sum to $1$; the exact distribution after $n$ steps; variance $\to \eta/(2-\eta)$; the Gaussian prediction is too small \\
+    \texttt{Fractals} & gap condition $\eta > 1/2$ (Proposition~\ref{prop:gaps} for $B = 1$); base-$3$ digits $0$ and $2$ at $\eta = 2/3$ \\
+    \texttt{Golden} & $1 - 1/\varphi - 1/\varphi^2 = 0$; vote collisions; $\varphi^n + \psi^n$ is an integer and $\varphi^n$ approaches the integers \\
+    \texttt{MiniBatch} & for every $B$: a batch step is $X \leftarrow (1-\eta)X + \eta c$; mini-batch SGD is the average of $B$ single-point runs (Proposition~\ref{prop:average}); $\Var c = \sigma^2/B$; variance $\to \sigma^2\eta/((2-\eta)B)$ (Proposition~\ref{prop:variance}); third-moment and skewness limits (Proposition~\ref{prop:skew}); gap condition $\eta > B/(B+1)$ (Proposition~\ref{prop:gaps}); golden-ratio vote collisions \\
+    \texttt{Regimes} & bounded error when every step contracts; existence and uniqueness of Kesten's $\alpha$ for equally likely values of $A$; $\alpha > 2 \iff \E A^2 < 1$; variance formula ($B = 1$), assuming the stationary moments exist \\
+    \bottomrule
+  \end{tabular}
+\end{center}
+
+Erd\H{o}s's, Solomyak's, Hutchinson's and Kesten's tail theorems, and Theorem~\ref{thm:exists}, are not formalised.
+Mathlib contains some of the measure theory they need, including the Riemann--Lebesgue lemma, but formalising them would be a project in its own right.
+
+\chapter{Notation}
+\label{app:notation}
+
+\begin{center}
+  \begin{tabular}{ll}
+    \toprule
+    Symbol & Meaning \\
+    \midrule
+    $w$, $w^\ast$ & parameter, and its least-squares optimum \\
+    $X = w - w^\ast$ & error from the optimum \\
+    $\eta$ & step size (learning rate) \\
+    $B$ & batch size \\
+    $S$, $K$ & a batch of indices, and the number of points in it preferring slope $3$ \\
+    $N$ & number of data points \\
+    $p$ & fraction of data points preferring slope $3$ \\
+    $b$, $c$ & a single point's vote, and the batch's average vote \\
+    $\sigma^2 = 4p(1-p)$ & variance of a single vote \\
+    $\kappa_m$ & $m$-th cumulant \\
+    $\nu_{\eta,B}$, $\nu_\eta$ & long-run distribution of the error; $\nu_\eta = \nu_{\eta,1}$ \\
+    $\hat\nu$ & characteristic function (Fourier transform) \\
+    $\varphi$, $\psi$ & golden ratio $(1+\sqrt5)/2$ and its conjugate $-1/\varphi$ \\
+    $A$, $\xi$ & shrink factor and kick in the general recursion~\eqref{eq:affine} \\
+    $a_i$, $r_i$ & inputs, and residuals $y_i - a_i w^\ast$ at the optimum, for general data \\
+    $m(\cdot)$, $\langle \cdot \rangle_S$ & average over all data points, and over a batch \\
+    $\alpha$ & Kesten's tail index \\
+    \bottomrule
+  \end{tabular}
+\end{center}
+
+% ================================================================ references
+\begin{thebibliography}{99}
+\bibitem{Bar88} M. F. Barnsley, \emph{Fractals Everywhere}, Academic Press (1988).
+\bibitem{BB08} L. Bottou, O. Bousquet, \emph{The tradeoffs of large scale learning}, Advances in Neural Information Processing Systems 20, 161--168 (2008).
+\bibitem{BCN18} L. Bottou, F. E. Curtis, J. Nocedal, \emph{Optimization methods for large-scale machine learning}, SIAM Review 60(2), 223--311 (2018).
+\bibitem{BDM16} D. Buraczewski, E. Damek, T. Mikosch, \emph{Stochastic Models with Power-Distribution Tails: The Equation $X = AX + B$}, Springer (2016).
+\bibitem{CDE21} A. Camuto, G. Deligiannidis, M. A. Erdogdu, M. G\"urb\"uzbalaban, U. \c{S}im\c{s}ekli, L. Zhu, \emph{Fractal structure and generalization properties of stochastic optimization algorithms}, Advances in Neural Information Processing Systems 34, 18774--18788 (2021).
+\bibitem{DF99} P. Diaconis, D. Freedman, \emph{Iterated random functions}, SIAM Review 41(1), 45--76 (1999).
+\bibitem{Erd39} P. Erd\H{o}s, \emph{On a family of symmetric Bernoulli convolutions}, American Journal of Mathematics 61(4), 974--976 (1939).
+\bibitem{Gol91} C. M. Goldie, \emph{Implicit renewal theory and tails of solutions of random equations}, Annals of Applied Probability 1(1), 126--166 (1991).
+\bibitem{GSZ21} M. G\"urb\"uzbalaban, U. \c{S}im\c{s}ekli, L. Zhu, \emph{The heavy-tail phenomenon in SGD}, Proceedings of the 38th International Conference on Machine Learning, PMLR 139, 3964--3975 (2021).
+\bibitem{HM21} L. Hodgkinson, M. W. Mahoney, \emph{Multiplicative noise and heavy tails in stochastic optimization}, Proceedings of the 38th International Conference on Machine Learning, PMLR 139, 4262--4274 (2021).
+\bibitem{Hut81} J. E. Hutchinson, \emph{Fractals and self-similarity}, Indiana University Mathematics Journal 30(5), 713--747 (1981).
+\bibitem{JW35} B. Jessen, A. Wintner, \emph{Distribution functions and the Riemann zeta function}, Transactions of the American Mathematical Society 38(1), 48--88 (1935).
+\bibitem{Kes73} H. Kesten, \emph{Random difference equations and renewal theory for products of random matrices}, Acta Mathematica 131, 207--248 (1973).
+\bibitem{LTE17} Q. Li, C. Tai, W. E, \emph{Stochastic modified equations and adaptive stochastic gradient algorithms}, Proceedings of the 34th International Conference on Machine Learning, PMLR 70, 2101--2110 (2017).
+\bibitem{MHB17} S. Mandt, M. D. Hoffman, D. M. Blei, \emph{Stochastic gradient descent as approximate Bayesian inference}, Journal of Machine Learning Research 18(134), 1--35 (2017).
+\bibitem{PSS00} Y. Peres, W. Schlag, B. Solomyak, \emph{Sixty years of Bernoulli convolutions}, in Fractal Geometry and Stochastics II, Progress in Probability 46, 39--65 (2000).
+\bibitem{PJ92} B. T. Polyak, A. B. Juditsky, \emph{Acceleration of stochastic approximation by averaging}, SIAM Journal on Control and Optimization 30(4), 838--855 (1992).
+\bibitem{SZ24} D. Shirokoff, P. Zaleski, \emph{Convergence of Markov chains for constant step-size stochastic gradient descent with separable functions}, arXiv:2409.12243 (2024).
+\bibitem{SSG19} U. \c{S}im\c{s}ekli, L. Sagun, M. G\"urb\"uzbalaban, \emph{A tail-index analysis of stochastic gradient noise in deep neural networks}, Proceedings of the 36th International Conference on Machine Learning, PMLR 97, 5827--5837 (2019).
+\bibitem{Sol95} B. Solomyak, \emph{On the random series $\sum \pm \lambda^n$ (an Erd\H{o}s problem)}, Annals of Mathematics 142(3), 611--625 (1995).
+\end{thebibliography}
+
+\end{document}
