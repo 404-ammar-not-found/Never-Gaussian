@@ -15,6 +15,8 @@
 \usepackage{qrcode}
 % Where references.pdf is hosted; the QR code on the poster points here.
 \newcommand{\refsurl}{https://github.com/404-ammar-not-found/Never-Gaussian/blob/main/poster/references.pdf}
+\newcommand{\memeurl}{https://raw.githubusercontent.com/404-ammar-not-found/Never-Gaussian/main/poster/meme.png}
+\newcommand{\reporturl}{https://github.com/404-ammar-not-found/Never-Gaussian/blob/main/report/report.pdf}
 \graphicspath{{../visualisations/figures/}}
 
 \definecolor{oxford}{HTML}{002147}
@@ -52,7 +54,7 @@
 % ================================================================== header
 \vspace*{2.2cm}
 \hspace*{3cm}%
-\begin{minipage}[c]{.70\paperwidth}
+\begin{minipage}[c]{84.8cm}% title is 84.6cm wide
   {\fontsize{110}{120}\selectfont\bfseries\color{oxford}
     Wait, so SGD was never Gaussian? Never has been.\par}
   \vspace{.5em}
@@ -61,11 +63,19 @@
   {\fontsize{36}{44}\selectfont\textbf{Ammar Nagri}\quad
     {\color{muted}Department of Mathematics, The University of Manchester}\par}
 \end{minipage}\hfill
-\begin{minipage}[c]{9cm}
-  \centering\qrcode[height=8cm]{\refsurl}\\[.3em]
+\begin{minipage}[c]{5.5cm}
+  \centering\qrcode[height=5.5cm]{\reporturl}\\[.3em]
+  {\capsize\color{muted}\centering Report\par}
+\end{minipage}\hspace{.6cm}%
+\begin{minipage}[c]{5.5cm}
+  \centering\qrcode[height=5.5cm]{\refsurl}\\[.3em]
   {\capsize\color{muted}\centering References\par}
-\end{minipage}\hspace{2cm}%
-\begin{minipage}[c]{.15\paperwidth}
+\end{minipage}\hspace{.6cm}%
+\begin{minipage}[c]{5.5cm}
+  \centering\qrcode[height=5.5cm]{\memeurl}\\[.3em]
+  {\capsize\color{muted}\centering Credits\par}
+\end{minipage}\hspace{1cm}%
+\begin{minipage}[c]{9cm}
   \raggedleft\includegraphics[width=\linewidth]{manchester_logo_white.png}
 \end{minipage}\hspace*{3cm}
 
