@@ -1,11 +1,13 @@
 # Never Gaussian
 
-[Report (PDF)](report/report.pdf) · [Poster (PDF)](poster/poster.pdf) · [Poster references](poster/references.pdf) · [Lean proofs](lean/)
+[Report (PDF)](report/report.pdf) · [Poster (PDF)](poster/poster_a1.pdf) · [Poster references](poster/references.pdf) · [Lean proofs](lean/)
 
-With a constant step size, SGD never converges: the weights keep jumping around the optimum, and the standard small-step approximation models that scatter as Gaussian. For least-squares linear regression on finite data we compute the long-run distribution exactly and show that it is **never exactly Gaussian** (He said it he said the thing), for any batch size. It is wider than the Gaussian prediction, skewed when the data contain an outlier, a fractal for large steps, singular at the golden-ratio step size, and heavy-tailed on varied data.
+With a constant step size, SGD never converges: the weights keep jumping around the optimum, and the standard small-step approximation models that scatter as Gaussian. For least-squares linear regression on finite data we compute the long-run distribution exactly and show that it is **never exactly Gaussian**, for any batch size. It is wider than the Gaussian prediction, skewed when the data contain an outlier, a fractal for large steps, singular at the golden-ratio step size and heavy-tailed on varied data.
+
 ![Long-run distributions of SGD](visualisations/figures/poster_hero.png)
 
-Each panel shows 10⁶ independent SGD runs after many steps. (a) One outlier in 32 points with B = 16: skewed, and a Gaussian of the same variance (orange) misses the tail. (b) B = 1, η = 2/3: the Cantor set, with the optimum (star) in a gap. (c) Three data points in the plane: the Sierpiński triangle.*
+Each panel shows 10⁶ independent SGD runs after many steps. (a) One outlier in 32 points with B = 16, on a log scale: skewed, and a Gaussian of the same variance (orange) misses the tail. (b) B = 1, η = 2/3: the Cantor set, with the optimum (star) in a gap. (c) Three data points in the plane: the Sierpiński triangle.
+
 ## Results and evidence
 
 Every claim in the report is backed by one of the following: a Lean proof, a pen-and-paper
@@ -26,13 +28,13 @@ proof in the report, or a citation. Most are also checked by simulation.
 | 7.1 | Power-law tails with index α, infinite variance when α ≤ 2 | α exists and is unique (`kesten_alpha_exists_unique`); finite variance iff α > 2 (`variance_finite_iff`) | `test_kesten_alpha`, Fig 7.1 | Kesten (1973), Goldie (1991) |
 | 7.2 | Exact variance on general data | `variance_formula` (B = 1, assuming the stationary moments exist) | | report proof |
 
-**What is not formalised:** convergence in distribution (3.1), Hausdorff dimension (5.2), Erdős's theorem and Corollary 6.3 (6.2, 6.3), and Kesten's tail asymptotics (7.1). These need measure theory that Mathlib does not yet have. They are cited, and the elementary steps around them are proved. Why? I don't have time for that. See [`lean/README.md`](lean/README.md).
+**What is not formalised:** convergence in distribution (3.1), Hausdorff dimension (5.2), Erdős's theorem and Corollary 6.3 (6.2, 6.3), and Kesten's tail asymptotics (7.1). These need measure theory that Mathlib does not yet have. They are cited, and the elementary steps around them are proved. See [`lean/README.md`](lean/README.md).
 
 ## Repository layout
 
 ```
 report/            LaTeX source and PDF of the report (main document)
-poster/            A0 poster, A1 print version, and references.pdf (linked from the QR code)
+poster/            A1 poster (poster_a1.pdf, the printed size), its A0 source, and references.pdf
 lean/              Lean 4 + Mathlib proofs; no sorry, standard axioms only
 visualisations/    Simulations, figure scripts, and test_theory.py
   figures/         Generated figures, used by report/ and poster/

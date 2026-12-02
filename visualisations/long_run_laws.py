@@ -211,11 +211,14 @@ def plot_fractals(rng):
     fig.savefig(FIGURES / "fractals.pdf", dpi=300)
 
 
-POSTER_STYLE = {"font.size": 22, "axes.titlesize": 24}
+# STIX matches the poster's Times text and ships with matplotlib.
+SERIF = {"font.family": "STIXGeneral", "mathtext.fontset": "stix"}
+POSTER_STYLE = {"font.size": 22, "axes.titlesize": 24, **SERIF}
 
 
+@plt.rc_context({**SERIF, "font.size": 11})
 def plot_poster_hero(rng):
-    """Three panels for the poster, in plain default matplotlib."""
+    """Three panels for the poster."""
     fig, axes = plt.subplots(1, 3, figsize=(9.5, 3.4))
 
     # (a) skewed: one outlier in 32, batches of 16.
@@ -223,11 +226,14 @@ def plot_poster_hero(rng):
     grid = np.linspace(x.min(), x.max(), 400)
     axes[0].hist(x, bins=48, density=True, label="SGD")
     axes[0].plot(grid, np.exp(-grid ** 2 / (2 * x.var()))
-                 / np.sqrt(2 * np.pi * x.var()), label="Gaussian")
+                 / np.sqrt(2 * np.pi * x.var()), label="Gaussian,\nsame variance")
+    axes[0].set_yscale("log")  # the tail the Gaussian misses
+    axes[0].set_ylim(1e-3, 300)  # headroom for the legend
+    axes[0].set_xlim(right=0.32)
     axes[0].set_title(r"(a) 1 outlier in 32, $B = 16$, $\eta = 1/2$")
     axes[0].set_xlabel("error $X = w - w^*$")
-    axes[0].set_ylabel("histogram")  # the law is singular: no density
-    axes[0].legend()
+    axes[0].set_ylabel("frequency density")  # singular law: a histogram, no pdf
+    axes[0].legend(loc="upper right", frameon=False, fontsize="small")
 
     # (b) Cantor set: the optimum X = 0 sits in the middle gap.
     x = toy_sgd(2 / 3, 10 ** 6, rng)
@@ -235,21 +241,22 @@ def plot_poster_hero(rng):
     axes[1].plot(0, 0, "r*", markersize=12, clip_on=False)
     axes[1].set_title(r"(b) $B = 1$, $\eta = 2/3$: Cantor set")
     axes[1].set_xlabel("error $X = w - w^*$")
-    axes[1].set_ylabel("histogram")
+    axes[1].set_ylabel("frequency density")
 
     # (c) Sierpinski triangle: SGD on three points, eta = 1/2.
     corners, w = chaos_game(0.5, 1, rng)
     axes[2].plot(*w.T, ",", rasterized=True)
     axes[2].plot([], [], "o", color="C0", markersize=4,
-                 label="weights $w$ after many steps")  # legend proxy
+                 label="one run")  # legend proxy
     axes[2].plot(*corners.mean(axis=0), "r*", markersize=12,
                  label="optimum")
     axes[2].set_title(r"(c) 3 points, $B = 1$, $\eta = 1/2$")
     axes[2].set_xlabel("weight $w_1$")
     axes[2].set_ylabel("weight $w_2$")
     axes[2].set_aspect("equal")
-    axes[2].set_ylim(-0.05, 1.2)  # room for the legend
-    axes[2].legend()
+    axes[2].set_ylim(-0.05, 0.92)
+    axes[2].legend(loc="upper left", bbox_to_anchor=(-0.04, 1.03),
+                   frameon=False, fontsize="small")  # empty corner
 
     fig.tight_layout()
     fig.savefig(FIGURES / "poster_hero.pdf", dpi=300)

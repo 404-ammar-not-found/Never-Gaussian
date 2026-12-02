@@ -13,10 +13,9 @@
 \usepackage[most]{tcolorbox}
 \usepackage{enumitem}
 \usepackage{qrcode}
-% Where references.pdf is hosted; the QR code on the poster points here.
-\newcommand{\refsurl}{https://github.com/404-ammar-not-found/Never-Gaussian/blob/main/poster/references.pdf}
-\newcommand{\memeurl}{https://raw.githubusercontent.com/404-ammar-not-found/Never-Gaussian/main/poster/meme.png}
-\newcommand{\reporturl}{https://github.com/404-ammar-not-found/Never-Gaussian/blob/main/report/report.pdf}
+% The QR code points at the repository; its README links the report,
+% references.pdf and the Lean proofs.
+\newcommand{\repourl}{https://github.com/404-ammar-not-found/Never-Gaussian}
 \graphicspath{{../visualisations/figures/}}
 
 \definecolor{oxford}{HTML}{002147}
@@ -63,18 +62,10 @@
   {\fontsize{36}{44}\selectfont\textbf{Ammar Nagri}\quad
     {\color{muted}Department of Mathematics, The University of Manchester}\par}
 \end{minipage}\hfill
-\begin{minipage}[c]{5.5cm}
-  \centering\qrcode[height=5.5cm]{\reporturl}\\[.3em]
-  {\capsize\color{muted}\centering Report\par}
-\end{minipage}\hspace{.6cm}%
-\begin{minipage}[c]{5.5cm}
-  \centering\qrcode[height=5.5cm]{\refsurl}\\[.3em]
-  {\capsize\color{muted}\centering References\par}
-\end{minipage}\hspace{.6cm}%
-\begin{minipage}[c]{5.5cm}
-  \centering\qrcode[height=5.5cm]{\memeurl}\\[.3em]
-  {\capsize\color{muted}\centering Credits\par}
-\end{minipage}\hspace{1cm}%
+\begin{minipage}[c]{8cm}
+  \centering\qrcode[height=5.5cm]{\repourl}\\[.3em]
+  {\capsize\color{muted}\centering Report and proofs\par}
+\end{minipage}\hspace{1.5cm}%
 \begin{minipage}[c]{9cm}
   \raggedleft\includegraphics[width=\linewidth]{manchester_logo_white.png}
 \end{minipage}\hspace*{3cm}
@@ -90,20 +81,20 @@
 
 \heading{TL;DR}
 {\fontsize{36}{45}\selectfont\color{oxford}
-Your trained model depends on where SGD ends up and as the name suggests, it is completely random. For least squares linear regression on finite data, that spread is \textbf{never exactly Gaussian}.\par}
+Stochastic gradient descent (SGD) trains almost every neural network, and where it stops is random. For least-squares linear regression on finite data, that randomness is \textbf{never exactly Gaussian}.\par}
 \vspace{.4em}
-In reality, in our model, Gaussian error bars are too narrow, and on varied data the variance can be infinite.
+Gaussian error bars come out too narrow, and on varied data the variance can be infinite.
 
 \heading{Background}
-Mini-batch SGD with a fixed step size $\eta$ never settles, the data are noisy, so it keeps jumping around the optimum $w^\ast$.
-The usual small-$\eta$ approximation by a stochastic differential equation (SDE) [1] treats this noise as Gaussian and predicts a bell curve.
+Each step sees a random batch, so with a fixed step size $\eta$ the weights keep jumping around the optimum $w^\ast$.
+The usual small-$\eta$ approximation, a stochastic differential equation (SDE) [1], treats this noise as Gaussian and predicts a bell curve.
 
 \begin{result}[Question.]
 After many steps, what shape does SGD's scatter around the best weights make? 
 \end{result}
 
 \heading{The model}
-We fit $y = wx$ to noisy data. In our minimal examlpe, a fraction $p$ of the points prefer slope $3$, the rest slope $1$; batches of $B$ are drawn with replacement.
+We fit $y = wx$ to noisy data. In the smallest example, a fraction $p$ of the points prefer slope $3$ and the rest slope $1$; batches of $B$ are drawn with replacement.
 For the error $X = w - w^\ast$, one SGD step is
 \[ X \leftarrow (1-\eta)\,X + \eta\,c, \]
 a shrink, then a random kick $c$ ($|c| \le 2$) set by the batch.
@@ -114,10 +105,12 @@ For $0 < \eta < 1$ and any start, $X_n$ converges in distribution to
 So $|X| \le 2$: \textbf{bounded}, so never \emph{exactly} Gaussian.
 \end{result}
 
-This means that each kick has less important of an impact as $|1 - \eta| < 1$.
 \vfill
 \begin{result}[My contribution.]
-The mini-batch analysis: reduction to averages (Prop.~3.3), the gap threshold (Prop.~5.2), the golden-ratio corollary for every $B$, and singularity of panel (a); all simulations; Lean~4 proofs of the elementary results for every $B$. The deep theorems are cited.
+The mini-batch results (Props.~3.3, 5.2, the golden-ratio corollary for every $B$, panel~(a) singular), the simulations and the Lean proofs.
+\end{result}
+\begin{result}[Checked by computer.]
+Props.~3.3, 4.1, 4.2 and 5.2, the golden-ratio collisions and ``finite variance iff $\alpha > 2$'' are proved in Lean~4 with Mathlib (no \texttt{sorry}). Simulations of $10^6$ runs match every exact formula.
 \end{result}
 \textbf{Limits.} 1-D linear models, synthetic data. \textbf{Next:} real data.\par
 
@@ -127,11 +120,11 @@ The mini-batch analysis: reduction to averages (Prop.~3.3), the gap threshold (P
 
 \heading{Where SGD really ends up}
 \includegraphics[width=\linewidth]{poster_hero.pdf}
-\figcap{$10^6$ runs. (a) Provably singular; the spikes are consistent with this, and a Gaussian of equal variance (orange) misses the tail. (b) The optimum (star) sits in a gap. (c) Each dot is one run's weights after many steps: a Sierpi\'nski triangle with the optimum in its largest hole.}
+\figcap{$10^6$ runs per panel, each stopped after many steps. (a) Log scale: the Gaussian with the same variance (orange) misses the right tail. This distribution is provably singular, so the bars are a histogram and not a density. (b) The optimum (star) sits in a gap. (c) Each dot is one run's weights: a Sierpi\'nski triangle with the optimum in its largest hole.}
 
 \begin{minipage}[t][\dimexpr\colh - 27.2cm\relax]{\colw}\vspace{0pt}
 \heading{How wrong is the bell curve?}
-With batch size $B$, $X$ is the \textbf{average of $B$ independent} single-point errors (Proposition 3.3).
+With batch size $B$, $X$ is the \textbf{average of $B$ independent} single-point errors (Prop.~3.3).
 \begin{result}[Proposition 4.1.]
 With $\sigma^2 = 4p(1-p)$,
 \[ \operatorname{Var}X = \frac{\sigma^2\eta}{(2-\eta)B}, \]
@@ -144,12 +137,12 @@ The skewness is
 A bell curve has skewness $0$.
 With one outlier in $32$, $B = 16$ and $\eta = 1/2$:
 \begin{center}\fontsize{40}{48}\selectfont\bfseries\color{oxford} skewness $= 1.0$\end{center}
-SGD is usually slightly too low and occasionally much too high (panel a).
+Most runs end slightly below the optimum and a few end far above it (panel~a).
 \end{minipage}\hspace{\gap}%
 \begin{minipage}[t][\dimexpr\colh - 27.2cm\relax]{\colw}\vspace{0pt}
 \heading{Fractals}
 Each step applies one of $B+1$ shrinking maps $x \mapsto (1-\eta)x + \eta c$.
-Our loss has curvature $1$, so $\eta < 1$ means every step shrinks the error.
+The loss has curvature $1$, so for $\eta < 1$ every step shrinks the error.
 \begin{result}[Proposition 5.2.]
 For $\eta < 1$, the shrunken copies are disjoint iff
 \[ \frac{B}{B+1} < \eta < 1. \]
@@ -172,20 +165,20 @@ Balanced data ($p = \tfrac12$):
 \heading{The golden ratio}
 At $\eta = 1 - 1/\varphi$ each kick weight is the sum of the next two, so different kick sequences ($c = \pm1$) collide: $+{-}{-}$ and ${-}{+}{+}$ both give $0$.
 \begin{result}[{Theorem 6.2 (Erd\H{o}s [5]).}]
-Balanced data, $B = 1$: if $\eta < \tfrac12$ and $1/(1-\eta)$ is a Pisot number (its powers get ever closer to whole numbers, like $\varphi$), the distribution is \textbf{singular}: so spiky no smooth curve describes it.
+Balanced data, $B = 1$: if $\eta < \tfrac12$ and $1/(1-\eta)$ is a Pisot number (its powers get ever closer to whole numbers, like $\varphi$), the distribution is \textbf{singular}: so spiky that no density describes it.
 \end{result}
-Shirokoff \& Zaleski [6] linked $B = 1$ SGD to Erd\H{o}s; our corollary: this holds \textbf{for every $B$}.
+Shirokoff \& Zaleski [6] linked $B = 1$ SGD to Erd\H{o}s; my corollary extends it to \textbf{every $B$}.
 \includegraphics[width=\linewidth]{poster_lumpy.pdf}
-\figcap{Orange strip: the $\times100$ window. $\eta = 0.37$ flattens when zoomed, as a density would; the golden-ratio distribution stays jagged. Which other $\eta < \tfrac12$ are singular is open [7].}
+\figcap{The right column zooms $\times100$ into the orange strip. At $\eta = 0.37$ the histogram flattens, as a density would; at the golden ratio it stays jagged. Which other $\eta < \tfrac12$ give a singular distribution is an open problem [7].}
 
 \heading{Heavy tails}
-If the curvature $x^2$ varies, $X \leftarrow AX + \xi$ with a \emph{random} factor $A$ [8].
+If the data points have different curvatures $x_i^2$, one step is $X \leftarrow AX + \xi$ with a \emph{random} factor $A$ [8].
 \begin{result}[{Theorem 7.1 (Kesten [9]; Goldie [10]).}]
-If $A, \xi$ take finitely many values, $\mathbb E\log|A| < 0$, $\mathbb P(|A| > 1) > 0$, $\log|A|$ is non-lattice and $X$ is not constant, then $\mathbb P(|X| > x) \sim Cx^{-\alpha}$ with $C,\alpha>0$, $\mathbb E|A|^\alpha=1$.
+If steps shrink on average ($\mathbb E\log|A| < 0$) but sometimes stretch ($\mathbb P(|A| > 1) > 0$), then under mild conditions $\mathbb P(|X| > x) \sim Cx^{-\alpha}$, where $\mathbb E|A|^\alpha=1$.
 \end{result}
-In words: if steps shrink on average but sometimes stretch, the tail fades only like $x^{-\alpha}$; when $\alpha \le 2$ the \textbf{variance is infinite}.
+The tail fades only like a power of $x$, and when $\alpha \le 2$ the \textbf{variance is infinite}.
 \includegraphics[width=\linewidth]{poster_tails.pdf}
-\figcap{Synthetic data, $B = 16$, $\eta = 1.1$ (some steps expand): a power law, where a Gaussian tail (grey) dies at once. Deep nets show such tails too [8].}
+\figcap{Synthetic data, $B = 16$, $\eta = 1.1$, so some steps expand. SGD follows a power law; the Gaussian tail (grey) dies off at once. Deep networks show similar tails [8].}
 
 
 \end{minipage}
@@ -196,9 +189,9 @@ In words: if steps shrink on average but sometimes stretch, the tail fades only 
   left=3cm, right=3cm, top=1.2cm, bottom=1.4cm, width=\paperwidth, before skip=0pt, after skip=0pt]
 \color{white}
 \newcommand{\finding}[3]{\begin{minipage}[t]{\colw}\raggedright\fontsize{32}{40}\selectfont{\fontsize{48}{56}\selectfont\bfseries #1\enspace #2}\par\vspace{.3em}#3\end{minipage}}
-\finding{1}{Wider}{At $\eta = \tfrac12$ the variance is $\tfrac43$ of the SDE value, at every batch size; they agree only as $\eta \to 0$.}\hspace{\gap}%
+\finding{1}{Wider}{At $\eta = \tfrac12$ the variance is $\tfrac43$ of the SDE value at every batch size; the two agree only as $\eta \to 0$.}\hspace{\gap}%
 \finding{2}{Lopsided}{One outlier in $32$ points gives skewness $1.0$, even with $B = 16$.}\hspace{\gap}%
-\finding{3}{Full of holes}{For $B/(B+1) < \eta < 1$ the distribution is a fractal; with $B = 1$, $p = \tfrac12$, the optimum sits in a gap.}\hspace{\gap}%
-\finding{4}{Spiky, heavy-tailed}{Golden-ratio steps: too spiky for any smooth curve. Uneven data can give infinite variance.}%
+\finding{3}{Full of holes}{For $B/(B+1) < \eta < 1$ the distribution is a fractal; with $B = 1$ and $p = \tfrac12$ the optimum sits in a gap.}\hspace{\gap}%
+\finding{4}{Spiky, heavy-tailed}{At the golden-ratio step size no density fits, and uneven data can give infinite variance.}%
 \end{tcolorbox}
 \end{document}
