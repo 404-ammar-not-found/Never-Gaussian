@@ -1,9 +1,11 @@
-% A0 landscape poster, cut down from report/report.tex.
+% A1 landscape poster, cut down from report/report.tex.
+% Laid out on an A0 canvas (\pw x \ph) and scaled onto the A1 page, which has the
+% same proportions: the 110pt title prints at about 78pt, body text at 21pt.
 % Style modelled on the Gemini theme used for MIT / Cambridge / Oxford
 % research posters: white page, thin rules, text-led columns, few figures.
 % Build: latexmk -pdf poster.tex
 \documentclass[20pt]{extarticle}
-\usepackage[a0paper,landscape,margin=0cm]{geometry}
+\usepackage[a1paper,landscape,margin=0cm]{geometry}
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
 \usepackage{amsmath}
@@ -30,8 +32,10 @@
 
 \newcommand{\body}{\fontsize{30}{38}\selectfont\raggedright}
 \newcommand{\capsize}{\fontsize{24}{30}\selectfont\raggedright}
+\newlength{\pw}\setlength{\pw}{118.9cm}  % A0 canvas
+\newlength{\ph}\setlength{\ph}{84.1cm}
 \newlength{\gap}\setlength{\gap}{2.5cm}
-\newlength{\colw}\setlength{\colw}{\dimexpr(\paperwidth - 6cm - 3\gap)/4\relax}
+\newlength{\colw}\setlength{\colw}{\dimexpr(\pw - 6cm - 3\gap)/4\relax}
 \newlength{\colh}\setlength{\colh}{59.5cm}  % every column ends on the same line
 
 % Section heading: bold Oxford-blue text over a thin rule (Gemini style).
@@ -48,6 +52,9 @@
 \newcommand{\figcap}[1]{{\capsize\color{muted}#1\par}}
 
 \begin{document}
+% Zero-size box hung from the top-left corner, so nothing spills onto a page 2.
+\noindent\raisebox{\dimexpr\topskip-\height}[0pt][0pt]{\makebox[0pt][l]{%
+\resizebox*{\paperwidth}{\paperheight}{\begin{minipage}[b][\ph]{\pw}
 \body\color{ink}
 
 % ================================================================== header
@@ -60,18 +67,19 @@
   {\fontsize{46}{56}\selectfont Fixed-step SGD can end up lopsided, fractal, singular or heavy-tailed: never a perfect bell curve\par}
   \vspace{.5em}
   {\fontsize{36}{44}\selectfont\textbf{Ammar Nagri}\quad
-    {\color{muted}Department of Mathematics, The University of Manchester}\par}
+    {\color{muted}The University of Manchester}\par}
 \end{minipage}\hfill
-\begin{minipage}[c]{8cm}
-  \centering\qrcode[height=5.5cm]{\repourl}\\[.3em]
-  {\capsize\color{muted}\centering Report and proofs\par}
+\begin{minipage}[c]{8cm}% QR and caption centre on the title block
+  \centering\setlength{\parskip}{0pt}%
+  \qrcode[height=5.5cm]{\repourl}\par\vspace{.3em}
+  {\capsize\centering\color{muted}Report and proofs\par}
 \end{minipage}\hspace{1.5cm}%
 \begin{minipage}[c]{9cm}
   \raggedleft\includegraphics[width=\linewidth]{manchester_logo_white.png}
 \end{minipage}\hspace*{3cm}
 
 \vspace{.6cm}
-{\color{oxford}\rule{\paperwidth}{14pt}}
+{\color{oxford}\rule{\pw}{14pt}}
 
 % ================================================================== body
 \vspace{0cm}
@@ -119,7 +127,7 @@ Props.~3.3, 4.1, 4.2 and 5.2, the golden-ratio collisions and ``finite variance 
 \begin{minipage}[t][\colh]{\dimexpr 2\colw + \gap\relax}\vspace{0pt}
 
 \heading{Where SGD really ends up}
-\includegraphics[width=\linewidth]{poster_hero.pdf}
+\includegraphics[width=\linewidth]{poster_hero.png}
 \figcap{$10^6$ runs per panel, each stopped after many steps. (a) Log scale: the Gaussian with the same variance (orange) misses the right tail. This distribution is provably singular, so the bars are a histogram and not a density. (b) The optimum (star) sits in a gap. (c) Each dot is one run's weights: a Sierpi\'nski triangle with the optimum in its largest hole.}
 
 \begin{minipage}[t][\dimexpr\colh - 27.2cm\relax]{\colw}\vspace{0pt}
@@ -168,7 +176,7 @@ At $\eta = 1 - 1/\varphi$ each kick weight is the sum of the next two, so differ
 Balanced data, $B = 1$: if $\eta < \tfrac12$ and $1/(1-\eta)$ is a Pisot number (its powers get ever closer to whole numbers, like $\varphi$), the distribution is \textbf{singular}: so spiky that no density describes it.
 \end{result}
 Shirokoff \& Zaleski [6] linked $B = 1$ SGD to Erd\H{o}s; my corollary extends it to \textbf{every $B$}.
-\includegraphics[width=\linewidth]{poster_lumpy.pdf}
+\includegraphics[width=\linewidth]{poster_lumpy.png}
 \figcap{The right column zooms $\times100$ into the orange strip. At $\eta = 0.37$ the histogram flattens, as a density would; at the golden ratio it stays jagged. Which other $\eta < \tfrac12$ give a singular distribution is an open problem [7].}
 
 \heading{Heavy tails}
@@ -177,7 +185,7 @@ If the data points have different curvatures $x_i^2$, one step is $X \leftarrow 
 If steps shrink on average ($\mathbb E\log|A| < 0$) but sometimes stretch ($\mathbb P(|A| > 1) > 0$), then under mild conditions $\mathbb P(|X| > x) \sim Cx^{-\alpha}$, where $\mathbb E|A|^\alpha=1$.
 \end{result}
 The tail fades only like a power of $x$, and when $\alpha \le 2$ the \textbf{variance is infinite}.
-\includegraphics[width=\linewidth]{poster_tails.pdf}
+\includegraphics[width=\linewidth]{poster_tails.png}
 \figcap{Synthetic data, $B = 16$, $\eta = 1.1$, so some steps expand. SGD follows a power law; the Gaussian tail (grey) dies off at once. Deep networks show similar tails [8].}
 
 
@@ -186,12 +194,13 @@ The tail fades only like a power of $x$, and when $\alpha \le 2$ the \textbf{var
 % ================================================================== key findings
 \vfill
 \begin{tcolorbox}[enhanced, colback=oxford, colframe=oxford, arc=0pt, boxrule=0pt,
-  left=3cm, right=3cm, top=1.2cm, bottom=1.4cm, width=\paperwidth, before skip=0pt, after skip=0pt]
-\color{white}
+  left=3cm, right=3cm, top=1.2cm, bottom=1.4cm, width=\pw, before skip=0pt, after skip=0pt]
+\color{white}%
 \newcommand{\finding}[3]{\begin{minipage}[t]{\colw}\raggedright\fontsize{32}{40}\selectfont{\fontsize{48}{56}\selectfont\bfseries #1\enspace #2}\par\vspace{.3em}#3\end{minipage}}
-\finding{1}{Wider}{At $\eta = \tfrac12$ the variance is $\tfrac43$ of the SDE value at every batch size; the two agree only as $\eta \to 0$.}\hspace{\gap}%
-\finding{2}{Lopsided}{One outlier in $32$ points gives skewness $1.0$, even with $B = 16$.}\hspace{\gap}%
-\finding{3}{Full of holes}{For $B/(B+1) < \eta < 1$ the distribution is a fractal; with $B = 1$ and $p = \tfrac12$ the optimum sits in a gap.}\hspace{\gap}%
+\finding{1}{Wider}{At $\eta = \tfrac12$ the variance is $\tfrac43$ of the SDE value at every batch size; the two agree only as $\eta \to 0$.}\hfill
+\finding{2}{Lopsided}{One outlier in $32$ points gives skewness $1.0$, even with $B = 16$.}\hfill
+\finding{3}{Full of holes}{For $B/(B+1) < \eta < 1$ the distribution is a fractal; with $B = 1$ and $p = \tfrac12$ the optimum sits in a gap.}\hfill
 \finding{4}{Spiky, heavy-tailed}{At the golden-ratio step size no density fits, and uneven data can give infinite variance.}%
 \end{tcolorbox}
+\end{minipage}}}}%
 \end{document}

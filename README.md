@@ -1,6 +1,6 @@
 # Never Gaussian
 
-[Report (PDF)](report/report.pdf) · [Poster (PDF)](poster/poster_a1.pdf) · [Poster references](poster/references.pdf) · [Lean proofs](lean/)
+[Report (PDF)](report/report.pdf) · [Poster (PDF)](poster/poster.pdf) · [Poster references](poster/references.pdf) · [Lean proofs](lean/)
 
 With a constant step size, SGD never converges: the weights keep jumping around the optimum, and the standard small-step approximation models that scatter as Gaussian. For least-squares linear regression on finite data we compute the long-run distribution exactly and show that it is **never exactly Gaussian**, for any batch size. It is wider than the Gaussian prediction, skewed when the data contain an outlier, a fractal for large steps, singular at the golden-ratio step size and heavy-tailed on varied data.
 
@@ -34,7 +34,7 @@ proof in the report, or a citation. Most are also checked by simulation.
 
 ```
 report/            LaTeX source and PDF of the report (main document)
-poster/            A1 poster (poster_a1.pdf, the printed size), its A0 source, and references.pdf
+poster/            A1 poster (poster.pdf) and references.pdf
 lean/              Lean 4 + Mathlib proofs; no sorry, standard axioms only
 visualisations/    Simulations, figure scripts, and test_theory.py
   figures/         Generated figures, used by report/ and poster/
@@ -52,7 +52,7 @@ make test      # simulations against the exact formulas         (~5 s)
 make figures   # regenerate every figure, seeded                (~8 min)
 make lean      # download prebuilt Mathlib and check all proofs (a few minutes)
 make report    # report/report.pdf
-make poster    # poster/poster.pdf, poster_a1.pdf, references.pdf
+make poster    # poster/poster.pdf, references.pdf
 make all       # all of the above
 ```
 
@@ -64,7 +64,7 @@ All simulations use fixed seeds, so `make figures` reproduces the committed figu
   author = {Nagri, Ammar},
   title  = {Never Gaussian},
   year   = {2026},
-  note   = {Department of Mathematics, The University of Manchester}
+  note   = {The University of Manchester}
 }
 ```
 

@@ -5,19 +5,19 @@ to points with x^2 = 1; a fraction p of them prefer slope 3 and the rest
 prefer slope 1. One step on the error X = w - w* is X <- (1-eta) X + eta c,
 where c = 2 (K / B - p) and K ~ Binomial(B, p) counts the batch's outliers.
 
-figures/fractals.pdf     top row B = 1 (balanced data): nearly Gaussian,
+figures/fractals.png     top row B = 1 (balanced data): nearly Gaussian,
                          uniform, Cantor set, Sierpinski triangle. Bottom
                          row B = 16: balanced data is nearly Gaussian at
                          eta = 1/2 but a fractal comb at eta = 0.95; with
                          one outlier in 32 the law is skewed.
-figures/heavy_tails.pdf  heavy power-law tails: simulated tail against
+figures/heavy_tails.png  heavy power-law tails: simulated tail against
                          Kesten's prediction, and the tail index across eta
                          for several batch sizes.
-figures/singular.pdf     singular at the golden-ratio step size (B = 1):
+figures/singular.png     singular at the golden-ratio step size (B = 1):
                          the Fourier transform never decays.
-figures/lumpy.pdf        zooming into the histogram: smooth at eta = 0.37,
+figures/lumpy.png        zooming into the histogram: smooth at eta = 0.37,
                          spiky at every scale at the golden ratio.
-figures/poster_hero.pdf  poster version: skewed, Cantor set, Sierpinski.
+figures/poster_hero.png  poster version: skewed, Cantor set, Sierpinski.
 
 Run: make figures (from the repository root). Checks: test_theory.py.
 """
@@ -208,7 +208,7 @@ def plot_fractals(rng):
 
     fig.legend(handles=[line, star], loc="upper center", ncol=2)
     fig.tight_layout(rect=(0, 0, 1, 0.93))
-    fig.savefig(FIGURES / "fractals.pdf", dpi=300)
+    fig.savefig(FIGURES / "fractals.png", dpi=300)
 
 
 # STIX matches the poster's Times text and ships with matplotlib.
@@ -253,14 +253,13 @@ def plot_poster_hero(rng):
     axes[2].set_title(r"(c) 3 points, $B = 1$, $\eta = 1/2$")
     axes[2].set_xlabel("weight $w_1$")
     axes[2].set_ylabel("weight $w_2$")
-    axes[2].set_aspect("equal")
-    axes[2].set_ylim(-0.05, 0.92)
+    # Same box size as (a) and (b): stretch the limits, not the box.
+    axes[2].set_aspect("equal", adjustable="datalim")
     axes[2].legend(loc="upper left", bbox_to_anchor=(-0.04, 1.03),
                    frameon=False, fontsize="small")  # empty corner
 
     fig.tight_layout()
-    fig.savefig(FIGURES / "poster_hero.pdf", dpi=300)
-    fig.savefig(FIGURES / "poster_hero.png", dpi=150)  # README preview
+    fig.savefig(FIGURES / "poster_hero.png", dpi=300)
 
 
 def plot_poster_lumpy(rng):
@@ -286,7 +285,7 @@ def plot_poster_lumpy(rng):
                     ax.set_title(f"zoom $\\times{round(1 / half)}$")
                 clean(ax)
         fig.tight_layout()
-        fig.savefig(FIGURES / "poster_lumpy.pdf")
+        fig.savefig(FIGURES / "poster_lumpy.png", dpi=300)
 
 
 def plot_poster_tails(rng):
@@ -316,7 +315,7 @@ def plot_poster_tails(rng):
         ax.legend(frameon=False, loc="upper right")
         clean(ax)
         fig.tight_layout()
-        fig.savefig(FIGURES / "poster_tails.pdf")
+        fig.savefig(FIGURES / "poster_tails.png", dpi=300)
 
 
 def plot_heavy_tails(rng):  # drawn at the printed width, 6.3 in
@@ -359,7 +358,7 @@ def plot_heavy_tails(rng):  # drawn at the printed width, 6.3 in
     ax_alpha.legend(fontsize="small")
 
     fig.tight_layout()
-    fig.savefig(FIGURES / "heavy_tails.pdf", dpi=300)
+    fig.savefig(FIGURES / "heavy_tails.png", dpi=300)
 
 
 @plt.rc_context({"font.size": 12})  # printed at 0.75 of its width
@@ -392,7 +391,7 @@ def plot_singular():
            ylabel=r"largest $|\hat\nu_\eta|$ near $t$")
     ax.legend(loc="lower left", fontsize="small")
 
-    fig.savefig(FIGURES / "singular.pdf", bbox_inches="tight")
+    fig.savefig(FIGURES / "singular.png", dpi=300, bbox_inches="tight")
 
 
 @plt.rc_context({"font.size": 11})  # 8 in printed at 6.3 in
@@ -421,7 +420,7 @@ def plot_lumpy(rng):
             ax.set_yticks([])
             ax.xaxis.set_major_locator(plt.MaxNLocator(3))
     fig.tight_layout()
-    fig.savefig(FIGURES / "lumpy.pdf")
+    fig.savefig(FIGURES / "lumpy.png", dpi=300)
 
 
 def main():

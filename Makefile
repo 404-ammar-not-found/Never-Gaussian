@@ -25,9 +25,8 @@ report:
 
 poster:
 	cd poster && latexmk -pdf -interaction=nonstopmode poster.tex \
-		&& latexmk -pdf -interaction=nonstopmode poster_a1.tex \
 		&& latexmk -pdf -interaction=nonstopmode references.tex
 
 clean:
 	cd report && latexmk -c
-	cd poster && latexmk -c poster.tex poster_a1.tex references.tex
+	cd poster && latexmk -c poster.tex references.tex

@@ -49,23 +49,23 @@
   \vspace{3cm}
   {\Large Ammar Nagri\par}
   \vspace{.5cm}
-  Department of Mathematics\\
   The University of Manchester\par
-  % \vspace{.5cm} Degree / course name here
+  \vspace{.5cm}
+  BSc Computer Science and Mathematics\par
   \vfill
   {\large December 2026\par}
 \end{titlepage}
 
 % ---------------------------------------------------------------- abstract
 \begin{abstract}
-Stochastic gradient descent (SGD) picks random batches of data, so training the same model twice gives slightly different weights.
-With a constant step size they never settle, and the standard picture says they scatter around the best weights in a Gaussian curve.
-On least-squares problems, we show it never is.
-The long-run error is a sum of random kicks, and mini-batching only averages copies of it.
-Its variance is wider than predicted, so Gaussian error bars are too narrow, and one outlier makes it lopsided.
+Stochastic gradient descent (SGD) trains a model on random batches of data, so training the same model twice gives slightly different weights.
+With a constant step size the weights never settle, and the standard picture says they scatter around the best weights in a Gaussian bell curve.
+For least-squares fits of a line through the origin we compute the long-run distribution exactly and show that it is never exactly Gaussian.
+The long-run error is a sum of random kicks, and a mini-batch run is the average of independent single-point runs.
+The spread is wider than the Gaussian picture predicts, so Gaussian error bars are too narrow, and a single outlier makes the distribution lopsided.
 Large steps give fractals such as the Cantor set, with the best weights stuck in a gap.
-At the golden-ratio step size a 1939 theorem of Erd\H{o}s makes it so spiky that no smooth curve can describe it, however far you zoom in, and on more varied data it can have infinite variance.
-This poster explores the strange behaviour of model training with SGD.
+At the golden-ratio step size a 1939 theorem of Erd\H{o}s makes the distribution so spiky that no density describes it, however far you zoom in, and on more varied data the variance can be infinite.
+The elementary results are checked in the Lean proof assistant, and simulations of $10^6$ runs match every exact formula.
 \end{abstract}
 
 \tableofcontents
@@ -108,7 +108,7 @@ Because the data are noisy, even the best parameters have a positive loss, $L(w^
 
 \begin{figure}[tbp]
   \centering
-  \includegraphics[width=.75\linewidth]{gd_vs_sgd.pdf}
+  \includegraphics[width=.75\linewidth]{gd_vs_sgd.png}
   \caption{GD and mini-batch SGD ($B = 16$) on a least-squares linear regression with $N = 10^6$ data points and $20$ features. SGD reduces the excess loss to the $10^{-2}$ line $30$ to $40$ times sooner in wall-clock time (single-threaded Python; the exact speed-up depends on the implementation and on how each method is tuned), but then fluctuates around the optimum, while GD continues to converge.}
   \label{fig:gd-vs-sgd}
 \end{figure}
@@ -146,15 +146,17 @@ Writing $X$ for the long-run error $w - w^\ast$, with step size $\eta$ and batch
 \begin{enumerate}
   \item $X$ is an explicit random series, and its distribution is the average of $B$ independent copies of the single-point distribution (Proposition~\ref{prop:average}).
   \item Its variance exceeds the Gaussian prediction by the factor $2/(2-\eta)$, for every batch size (in the model problem); and when a few points disagree with the rest, it is \emph{skewed}, with an exact formula for the skewness (Propositions~\ref{prop:variance} and~\ref{prop:skew}).
-  \item At large step sizes it lives on a fractal: a Cantor set, a ``comb'' for $B = 16$, or, in two dimensions, a Sierpi\'nski triangle; for the Cantor set and the two triangles the optimum lies in a gap that the long-run distribution never enters (Propositions~\ref{prop:gaps} and~\ref{prop:sierpinski}).
+  \item At large step sizes it lives on a fractal: a Cantor set, a ``comb'' for $B = 16$, or, in two dimensions, a Sierpi\'nski triangle; for the Cantor set and the Sierpi\'nski triangle the optimum lies in a gap that the long-run distribution never enters (Propositions~\ref{prop:gaps} and~\ref{prop:sierpinski}), and simulations show the same for the triangle with $B = 16$.
   \item On balanced data at the golden-ratio step size it is singular, by a theorem of Erd\H{o}s, for every batch size (Theorem~\ref{thm:erdos} and Corollary~\ref{cor:golden}).
-  \item On general data it can have power-distribution tails with infinite variance, by Kesten's theorem (Theorem~\ref{thm:kesten}); bigger batches lighten the tails but do not remove them (Chapter~\ref{ch:tails}).
+  \item On general data it can have power-law tails with infinite variance, by Kesten's theorem (Theorem~\ref{thm:kesten}); bigger batches lighten the tails but do not remove them (Chapter~\ref{ch:tails}).
 \end{enumerate}
-Several of these results are classical, and we say so where they appear.
-\begin{itemize}
-  \item \textbf{Classical:} the existence of the long-run distribution (Theorem~\ref{thm:exists}) is standard~\cite{DF99}; the variance and skewness are routine calculations; the uniform distribution, the Cantor set, Erd\H{o}s's theorem and Kesten's theorem are known; and single-point SGD has already been linked to fractals~\cite{CDE21}, to Bernoulli convolutions and Erd\H{o}s's theorem~\cite{SZ24}, and, on least squares, to Kesten's theorem and heavy tails~\cite{GSZ21,HM21}.
-  \item \textbf{This report:} to our knowledge, the mini-batch analysis is new: the reduction of mini-batches to averages of single-point distributions and its consequences (the gap threshold $B/(B+1)$ in Proposition~\ref{prop:gaps}, the golden-ratio Corollary~\ref{cor:golden} for every $B$, and the singularity of the skewed outlier distribution in Remark~\ref{rem:outlier-singular}), the simulations, and formal proofs of the elementary results, for every batch size, in the Lean proof assistant (Appendix~\ref{app:lean}).
-\end{itemize}
+Several of these results are classical.
+The existence of the long-run distribution (Theorem~\ref{thm:exists}) is standard~\cite{DF99}, the variance and skewness are routine calculations, and the uniform distribution, the Cantor set, Erd\H{o}s's theorem and Kesten's theorem are known.
+Single-point SGD has already been linked to fractals~\cite{CDE21}, to Bernoulli convolutions and Erd\H{o}s's theorem~\cite{SZ24} and, on least squares, to Kesten's theorem and heavy tails~\cite{GSZ21,HM21}.
+
+To our knowledge the mini-batch analysis is new.
+Its starting point, that a mini-batch run is the average of independent single-point runs, takes one line to prove, but it gives the gap threshold $B/(B+1)$ (Proposition~\ref{prop:gaps}), the golden-ratio result for every $B$ (Corollary~\ref{cor:golden}) and the singularity of the skewed outlier distribution (Remark~\ref{rem:outlier-singular}).
+The simulations and the Lean proofs of the elementary results for every batch size (Appendix~\ref{app:lean}) are also new.
 
 \section{Outline}
 
@@ -204,10 +206,10 @@ The \emph{skewness} $\Skew X = \kappa_3 / \kappa_2^{3/2}$ measures lopsidedness;
 \section{Iterated function systems and dimension}
 
 A map $f : \R^d \to \R^d$ is a \emph{similarity} with ratio $r < 1$ if $|f(x) - f(y)| = r |x - y|$.
-Given similarities $f_1, \dots, f_m$, there is a unique non-empty compact set $K$ with $K = f_1(K) \cup \dots \cup f_m(K)$, called the \emph{attractor}~\cite{Hut81}.
-Choosing $f_i$ with probability $q_i$ at each step and iterating gives a random sequence, the ``chaos game''~\cite{Bar88}, whose long-run distribution is supported on $K$.
+Given similarities $f_1, \dots, f_m$, there is a unique non-empty compact set $F$ with $F = f_1(F) \cup \dots \cup f_m(F)$, called the \emph{attractor}~\cite{Hut81}.
+Choosing $f_i$ with probability $q_i$ at each step and iterating gives a random sequence, the ``chaos game''~\cite{Bar88}, whose long-run distribution is supported on $F$.
 
-If the pieces $f_i(K)$ do not overlap (more precisely, under the \emph{open set condition}), the Hausdorff dimension of $K$ equals the \emph{similarity dimension} $s$, the solution of $\sum_i r_i^s = 1$~\cite{Hut81}.
+If the pieces $f_i(F)$ do not overlap (more precisely, under the \emph{open set condition}), the Hausdorff dimension of $F$ equals the \emph{similarity dimension} $s$, the solution of $\sum_i r_i^s = 1$~\cite{Hut81}.
 When all ratios equal $r$, this is $s = \log m / \log(1/r)$.
 For example, the middle-thirds Cantor set has two pieces of ratio $1/3$ and dimension $\log 2/\log 3 \approx 0.63$.
 
@@ -456,7 +458,7 @@ In this chapter we use balanced data, so the votes are $b = \pm 1$ and $c \in \{
 
 \begin{figure}[tbp]
   \centering
-  \includegraphics[width=\linewidth]{fractals.pdf}
+  \includegraphics[width=\linewidth]{fractals.png}
   \caption{Long-run distributions of SGD from $10^6$ independent runs; panels (a), (b), (e), (f) and (g) show a Gaussian of the same variance for comparison. Rows: batch size $B = 1$ (top, balanced data) and $B = 16$ (bottom). Columns: from nearly Gaussian to fractal. (a) Small steps: close to Gaussian. (b) $\eta = 1/2$: uniform. (c) $\eta = 2/3$: the Cantor set. (d) Three data points in the plane: each dot is the weight vector $(w_1, w_2)$ of one run after many steps, and together they form the Sierpi\'nski triangle, with the optimum (star) in its largest hole. (e) Balanced data, $\eta = 1/2$: averaging $16$ votes looks Gaussian. (f) One outlier in $32$, $\eta = 1/2$: skewed, and singular (Chapter~\ref{ch:golden}). (g) $\eta = 0.95$: a fractal comb. (h) The same three data points at $\eta = 0.95$, again plotting the weights: a triangular fractal; the inset zooms in on the optimum, which sits in a gap.}
   \label{fig:fractals}
 \end{figure}
@@ -468,7 +470,7 @@ Each step of~\eqref{eq:recursion} applies one of $B + 1$ maps, chosen at random 
   f_c(x) = (1-\eta)\, x + \eta c.
 \end{equation*}
 For $B = 1$ these are $f_\pm(x) = (1-\eta)x \pm \eta$.
-All of them are similarities with ratio $1 - \eta$, so the support of $\nu_{\eta,B}$ is the attractor $K$ with $K = \bigcup_c f_c(K)$~\cite{Hut81}.
+All of them are similarities with ratio $1 - \eta$, so the support of $\nu_{\eta,B}$ is the attractor $F$ with $F = \bigcup_c f_c(F)$~\cite{Hut81}.
 
 \section{Step size $1/2$: uniform}
 
@@ -490,7 +492,6 @@ All of them are similarities with ratio $1 - \eta$, so the support of $\nu_{\eta
   Hence $U$ is uniform on $[0, 1]$, and $X = 2U - 1$ is uniform on $[-1, 1]$.
 \end{proof}
 
-So even at $\eta = 1/2$ the distribution is not Gaussian.
 With $B = 16$, the error is the average of $16$ independent uniforms, which is very close to a Gaussian (Figure~\ref{fig:fractals}e): on balanced data, batching does smooth out moderate step sizes.
 
 \section{Large steps: gaps at every scale}
@@ -501,17 +502,17 @@ With $B = 16$, the error is the average of $16$ independent uniforms, which is v
   \begin{equation*}
     \eta > \frac{B}{B+1}.
   \end{equation*}
-  In that case $\nu_{\eta,B}$ lives on a Cantor-type set $K$ of zero length and Hausdorff dimension
+  In that case $\nu_{\eta,B}$ lives on a Cantor-type set $F$ of zero length and Hausdorff dimension
   \begin{equation*}
-    \dim K = \frac{\log (B+1)}{\log \frac{1}{1-\eta}} < 1.
+    \dim F = \frac{\log (B+1)}{\log \frac{1}{1-\eta}} < 1.
   \end{equation*}
 \end{proposition}
 
 \begin{proof}
   Each image $f_c([-1,1])$ is an interval of length $2(1-\eta)$ centred at $\eta c$, and neighbouring centres are $2\eta/B$ apart.
   The intervals are disjoint exactly when $2\eta/B > 2(1 - \eta)$, which rearranges to $\eta > B/(B+1)$.
-  Then the open set condition holds with the open interval $(-1, 1)$, so $\dim K$ is the similarity dimension of $B + 1$ maps with ratio $1 - \eta$.
-  This is less than $1$, so $K$ has zero length.
+  Then the open set condition holds with the open interval $(-1, 1)$, so $\dim F$ is the similarity dimension of $B + 1$ maps with ratio $1 - \eta$.
+  This is less than $1$, so $F$ has zero length.
 \end{proof}
 
 For $B = 1$ the condition is $\eta > 1/2$.
@@ -525,7 +526,7 @@ For $B = 1$ the condition is $\eta > 1/2$.
   This is a number written in base $3$, $0.e_1 e_2 e_3 \ldots$, in which the digit $1$ never appears.
   A first digit of $1$ would put the number in the middle third $(\tfrac13, \tfrac23)$, so that third is never reached; the second digit then rules out the middle third of each remaining piece, and so on.
   What is left is exactly the middle-thirds Cantor set, of dimension $\log 2/\log 3 \approx 0.63$.
-  The optimum $X = 0$ lies in the middle gap $(-\tfrac13, \tfrac13)$: started anywhere in $K$, SGD is \emph{never} closer than $1/3$ to the optimum.
+  The optimum $X = 0$ lies in the middle gap $(-\tfrac13, \tfrac13)$: started anywhere in $F$, SGD is \emph{never} closer than $1/3$ to the optimum.
   Camuto et al.~\cite{CDE21} use this example to show that the long-run distribution of SGD can be a fractal.
 \end{example}
 
@@ -544,7 +545,7 @@ Bigger batches need bigger steps before gaps appear, but every batch size has a 
 When $\eta \le B/(B+1)$ the images overlap, there are no gaps, and one might expect a smooth distribution.
 For $B = 1$, Solomyak proved that for almost every $\eta \in (0, 1/2)$ this is true: $\nu_\eta$ has a density~\cite{Sol95}.
 Averaging independent copies preserves having a density (a convolution with an absolutely continuous distribution is absolutely continuous), so by Proposition~\ref{prop:average} the same is true for every $B$.
-But ``almost every'' is not ``every'', as Chapter~\ref{ch:golden} shows.
+Chapter~\ref{ch:golden} shows that the exceptions include the golden-ratio step size.
 
 \section{Two dimensions: the Sierpi\'nski triangle}
 
@@ -565,7 +566,6 @@ The error $w - w^\ast$ gives the same picture, shifted so that the optimum sits 
   The optimum is the centre of the middle triangle, and its distance to the edges of the middle triangle is the inradius of a triangle of side $1/2$, which is $\sqrt3/12$.
 \end{proof}
 
-So SGD never visits the answer it is trying to find; the optimum sits in the largest hole of the fractal.
 
 \paragraph{Mini-batches.}
 With batches of $B = 16$, the batch average of the corners is no longer a corner but one of the $153$ points of a triangular grid with spacing $1/16$, weighted by the multinomial distribution.
@@ -638,7 +638,7 @@ Figure~\ref{fig:lumpy} shows this by zooming into the histogram.
 
 \begin{figure}[tbp]
   \centering
-  \includegraphics[width=\linewidth]{lumpy.pdf}
+  \includegraphics[width=\linewidth]{lumpy.png}
   \caption{Zooming into the long-run histogram of single-point SGD on balanced data ($10^7$ runs, $200$ bins per panel). Each panel magnifies the shaded window of the panel to its left by a factor of $10$. Top: at $\eta = 0.37$ the histogram flattens out as we zoom in, as a distribution with a density would (Solomyak's theorem covers almost every $\eta$, so whether this particular $\eta$ has a density is not proven). Bottom: at the golden-ratio step size it stays just as jagged at every magnification, with the same pattern of dips repeating at smaller and smaller scales.}
   \label{fig:lumpy}
 \end{figure}
@@ -666,7 +666,7 @@ Figure~\ref{fig:singular} shows this: for a nearby step size the Fourier transfo
 
 \begin{figure}[tbp]
   \centering
-  \includegraphics[width=.75\linewidth]{singular.pdf}
+  \includegraphics[width=.75\linewidth]{singular.png}
   \caption{Largest value of the exact Fourier transform $|\hat\nu_\eta(t)|$ ($B = 1$, balanced data) in windows of frequency $t$. For $\eta = 0.37$ it appears to decay towards zero (computed for $t \le 3 \times 10^4$), as it would for a distribution with a density. At the golden-ratio step size $\eta = 1 - 1/\varphi$ it does not decay: along $t = \pi\varphi^{n+2}$ it stays at about $0.0066$, so the distribution is singular.}
   \label{fig:singular}
 \end{figure}
@@ -694,7 +694,7 @@ For $B = 16$ the plateau is $0.0066^{16} \approx 10^{-35}$: far too small to see
   At $\eta = 1/2$ the single-point error is $X = 2(U - p)$ with $U = \sum_{\ell \ge 1} 2^{-\ell} \zeta_\ell$, where the $\zeta_\ell$ are independent Bernoulli$(p)$ binary digits; this is the classical biased binary-digit distribution, and the new step is the extension to mini-batches.
   Its Fourier transform is $\hat\nu_U(s) = \prod_{\ell \ge 1} (1 - p + p\,e^{is2^{-\ell}})$, and at $s = 2\pi \cdot 2^m$ the first $m$ factors equal $1$, so $|\hat\nu_U(2\pi \cdot 2^m)| = \gamma := \prod_{\ell \ge 1} |1 - p + p\,e^{2\pi i 2^{-\ell}}|$ for every $m$.
   For $p \ne 1/2$ every factor is at least $|1 - 2p| > 0$, and with $\theta_\ell = 2\pi \cdot 2^{-\ell}$ each factor satisfies $1 - |1 - p + p\,e^{i\theta_\ell}| \le p\,\theta_\ell^2$, which is summable, so $\gamma > 0$.
-  By Proposition~\ref{prop:average}, $|\hat\nu_{1/2,B}(B\pi \cdot 2^m)| = \gamma^B$ does not tend to $0$, so the distribution has no density.
+  By Proposition~\ref{prop:average}, $|\hat\nu_{1/2,B}(B\pi \cdot 2^m)| = \gamma^B$ does not tend to $0$ (for $p = \tfrac1{32}$, $\gamma \approx 0.90$ and $\gamma^{16} \approx 0.18$), so the distribution has no density.
   It has no atoms, because each binary digit sequence has probability $0$ and averaging with independent copies cannot create atoms, so by the law of pure types it is singular.
   This is consistent with the spiky histogram in Figure~\ref{fig:fractals}f.
 \end{remark}
@@ -710,7 +710,7 @@ Pisot step sizes are \emph{proven} to give singular distributions; whether any o
 
 \section{The random affine recursion}
 
-With general data $(a_i, y_i)$, $i = 1, \dots, n$, still fitting $y = wa$, the SGD step on a batch $S$ is $w \leftarrow w - \eta\, \frac1B \sum_{i \in S} a_i (a_i w - y_i)$.
+With general data $(a_i, y_i)$, $i = 1, \dots, N$, still fitting $y = wa$, the SGD step on a batch $S$ is $w \leftarrow w - \eta\, \frac1B \sum_{i \in S} a_i (a_i w - y_i)$.
 Writing $X = w - w^\ast$, $r_i = y_i - a_i w^\ast$ for the residuals at the optimum, and $\langle \cdot \rangle_S$ for the average over the batch, this becomes
 \begin{equation}
   X_{n+1} = A_{n+1} X_n + \xi_{n+1}, \qquad A = 1 - \eta \langle a^2 \rangle_S, \qquad \xi = \eta\, \langle a r \rangle_S,
@@ -724,7 +724,8 @@ Write $m(\cdot)$ for the average over all data points; since $w^\ast$ is the lea
 
 \section{Three regimes}
 
-The same backward-iteration argument as in Theorem~\ref{thm:exists} shows that if $\E \log |A| < 0$, then $X_n$ converges in distribution to a unique stationary distribution $\nu_{\eta,B}$, the distribution of $\sum_{k \ge 0} A_1 \cdots A_k\, \xi_{k+1}$~\cite{DF99, BDM16}.
+The same backward-iteration argument as in Theorem~\ref{thm:exists} shows that if $\E \log |A| < 0$, then $X_n$ converges in distribution to a unique stationary distribution $\nu_{\eta,B}$~\cite{DF99, BDM16}, the distribution of
+\[ \sum_{k \ge 0} A_1 \cdots A_k\, \xi_{k+1}. \]
 The behaviour of this distribution is governed by the shrink factors $A$, and there are three regimes.
 
 \begin{enumerate}
@@ -733,7 +734,7 @@ The behaviour of this distribution is governed by the shrink factors $A$, and th
     A batch consisting of the point with the largest $a_i^2$ repeated $B$ times is always possible, so this regime is $\eta < 2/\max_i a_i^2$, for every $B$.
   \item \textbf{Some steps stretch, but contraction wins on average}: $\mathbb{P}(|A| > 1) > 0$ but $\E \log |A| < 0$.
     Most steps still shrink the error, but occasionally a run of stretching steps occurs, and their effects multiply.
-    These runs produce rare, very large excursions, which give power-distribution tails (Theorem~\ref{thm:kesten}).
+    These runs produce rare, very large excursions, which give power-law tails (Theorem~\ref{thm:kesten}).
   \item \textbf{Stretching wins on average}: $\E \log |A| > 0$.
     Then the product $A_1 \cdots A_n$ grows exponentially by the law of large numbers, the iterates do not settle to any distribution, and training blows up.
 \end{enumerate}
@@ -791,7 +792,7 @@ For $B = 16$ the tails are power laws for every $\eta$ between $0.4$ and the blo
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=\linewidth]{heavy_tails.pdf}
+  \includegraphics[width=\linewidth]{heavy_tails.png}
   \caption{Heavy tails. (a) The tail $\mathbb{P}(|X| > x)$ of the long-run error of SGD with $B = 16$ at $\eta = 1.1$ (from $10^6$ runs) follows the power law predicted by Kesten's theorem, with $\alpha \approx 1.20$, so the variance is infinite; a Gaussian tail drops off almost immediately. (b) Kesten's tail index $\alpha$ against step size for $B = 1, 4, 16, 64$, with tail indices for $B = 16$ estimated from simulations using the Hill estimator. Bigger batches give lighter tails at moderate step sizes, but every batch size reaches $\alpha < 2$ before SGD blows up.}
   \label{fig:heavy-tails}
 \end{figure}
@@ -804,7 +805,7 @@ For $B = 16$ the tails are power laws for every $\eta$ between $0.4$ and the blo
 
 Many models are trained with SGD or its variants at a step size that stays constant for long stretches, so the model we end up using is not $w^\ast$.
 It is a random draw from the long-run distribution $\nu_{\eta,B}$.
-Knowing the shape of $\nu_{\eta,B}$ therefore tells us what we have really trained, and several practical questions depend on it.
+The shape of $\nu_{\eta,B}$ decides the answers to the questions below.
 
 \paragraph{How far from the optimum is the trained model?}
 The usual answer comes from the Gaussian picture: the error is about $\sqrt{\sigma^2 \eta/(2B)}$ and large deviations are vanishingly rare.
@@ -829,7 +830,7 @@ The examples in this report are simple enough to be solved exactly, so they act 
 Heavy tails have also been reported in neural-network training, in the gradient noise~\cite{SSG19} (a finding sensitive to how it is measured) and in the iterates~\cite{GSZ21}, so they are not confined to toy problems.
 
 \paragraph{Connections to classical mathematics.}
-The shape of SGD's error is decided by fractal geometry, probability theory (Kesten's theorem) and number theory (Pisot numbers and Erd\H{o}s's theorem).
+The shape of SGD's error depends on whether shrunken copies of an interval overlap (fractal geometry), on how products of random factors grow (Kesten's theorem) and on whether $1/(1-\eta)$ is a Pisot number (Erd\H{o}s's theorem).
 
 \section{Limitations}
 
@@ -858,7 +859,7 @@ Depending on the step size and the data:
   \item in the model problem its variance exceeds the Gaussian prediction by the factor $2/(2-\eta)$, and it is skewed when disagreeing points are rare;
   \item it is bounded and can be fractal (the Cantor set, the Sierpi\'nski triangle), with the optimum in a gap that SGD never enters;
   \item at golden-ratio-type step sizes, number theory makes it singular, by Erd\H{o}s's theorem (Theorem~\ref{thm:erdos}, Corollary~\ref{cor:golden});
-  \item on general data it can have heavy power-distribution tails with infinite variance, by Kesten's theorem (Theorem~\ref{thm:kesten}).
+  \item on general data it can have heavy power-law tails with infinite variance, by Kesten's theorem (Theorem~\ref{thm:kesten}).
 \end{itemize}
 In these examples the Gaussian picture is a good approximation only when $\eta$ is small or a typical batch contains many disagreeing points, and even then, in the model problem, its variance is too small by the factor $2/(2-\eta)$.
 
@@ -945,7 +946,7 @@ Mathlib contains some of the measure theory they need, including the Riemann--Le
 \bibitem{Bar88} M. F. Barnsley, \emph{Fractals Everywhere}, Academic Press (1988).
 \bibitem{BB08} L. Bottou, O. Bousquet, \emph{The tradeoffs of large scale learning}, Advances in Neural Information Processing Systems 20, 161--168 (2008).
 \bibitem{BCN18} L. Bottou, F. E. Curtis, J. Nocedal, \emph{Optimization methods for large-scale machine learning}, SIAM Review 60(2), 223--311 (2018).
-\bibitem{BDM16} D. Buraczewski, E. Damek, T. Mikosch, \emph{Stochastic Models with Power-Distribution Tails: The Equation $X = AX + B$}, Springer (2016).
+\bibitem{BDM16} D. Buraczewski, E. Damek, T. Mikosch, \emph{Stochastic Models with Power-Law Tails: The Equation $X = AX + B$}, Springer (2016).
 \bibitem{CDE21} A. Camuto, G. Deligiannidis, M. A. Erdogdu, M. G\"urb\"uzbalaban, U. \c{S}im\c{s}ekli, L. Zhu, \emph{Fractal structure and generalization properties of stochastic optimization algorithms}, Advances in Neural Information Processing Systems 34, 18774--18788 (2021).
 \bibitem{DF99} P. Diaconis, D. Freedman, \emph{Iterated random functions}, SIAM Review 41(1), 45--76 (1999).
 \bibitem{Erd39} P. Erd\H{o}s, \emph{On a family of symmetric Bernoulli convolutions}, American Journal of Mathematics 61(4), 974--976 (1939).

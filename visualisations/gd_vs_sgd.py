@@ -5,7 +5,7 @@ reaches excess loss 1e-2 sooner, then fluctuates around the optimum while GD
 keeps converging. Each method runs for a fixed wall-clock budget, so the
 timings (not the data) vary from machine to machine.
 
-Run: make figures (from the repository root)  ->  figures/gd_vs_sgd.pdf
+Run: make figures (from the repository root)  ->  figures/gd_vs_sgd.png
 """
 
 import time
@@ -138,9 +138,9 @@ def main():
 
     fig.tight_layout()
 
-    output = Path(__file__).parent / "figures" / "gd_vs_sgd.pdf"
+    output = Path(__file__).parent / "figures" / "gd_vs_sgd.png"
     output.parent.mkdir(exist_ok=True)
-    fig.savefig(output)
+    fig.savefig(output, dpi=300)
 
     cross = [next(t for t, l in zip(ts, ls) if l < TOLERANCE)
              for ts, ls in ((gd_times, gd_losses), (sgd_times, sgd_losses))]
